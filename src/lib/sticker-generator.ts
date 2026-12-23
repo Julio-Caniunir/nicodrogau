@@ -1,8 +1,8 @@
 import {
-  buildChibiCharacterSvg,
-  selectChibiTraits,
-  type ChibiTraits,
-} from '@/lib/chibi-sticker-art';
+  buildMotoStickerSvg,
+  selectMotoTraits,
+  type MotoTraits,
+} from '@/lib/moto-sticker-art';
 
 export interface StickerRarity {
   id: string;
@@ -38,7 +38,7 @@ export interface DigitalStickerSpec {
   rarity: StickerRarity;
   pattern: StickerPattern;
   emblem: StickerEmblem;
-  chibi: ChibiTraits;
+  moto: MotoTraits;
   identiconMatrix: boolean[][]; // 6x6 simétrica (262,144+ variantes de matriz)
   accentRotationDeg: number;
 }
@@ -388,7 +388,7 @@ export function generateDigitalSticker(input: {
   const rarity = pickRarity(h0 % 10000);
   const pattern = PATTERNS[(h1 >>> 3) % PATTERNS.length];
   const emblem = EMBLEMS[(h2 >>> 5) % EMBLEMS.length];
-  const chibi = selectChibiTraits(h0, h1, h2, h3);
+  const moto = selectMotoTraits(h0, h1, h2, h3);
 
   // Matriz simétrica 6x6 usando 18 bits (3 cols x 6 rows = 262,144 combinaciones de matriz)
   const identiconMatrix: boolean[][] = [];
@@ -418,7 +418,7 @@ export function generateDigitalSticker(input: {
     rarity,
     pattern,
     emblem,
-    chibi,
+    moto,
     identiconMatrix,
     accentRotationDeg: ((h2 % 7) - 3) * 4,
   };
@@ -536,7 +536,7 @@ export function buildStickerCardLayers(
     }
   }
 
-  const chibiArtSvg = buildChibiCharacterSvg(spec.chibi);
+  const motoArtSvg = buildMotoStickerSvg(spec.moto);
 
   const logoSrc = options?.embeddedLogoDataUrl || options?.logoHref || null;
   const logoBlock = logoSrc
@@ -582,7 +582,7 @@ export function buildStickerCardLayers(
   </g>
 
   <g transform="translate(246, 196) scale(1.4)">
-    ${chibiArtSvg}
+    ${motoArtSvg}
   </g>
 
   <g transform="translate(230, 756)">
@@ -594,16 +594,16 @@ export function buildStickerCardLayers(
 
   <g transform="translate(110, 944)">
     <rect width="860" height="86" rx="22" fill="#06080D" fill-opacity="0.92" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2"/>
-    <text x="34" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">PERSONAJE</text>
-    <text x="34" y="65" fill="${rarity.textAccent}" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="800">${escapeXml(spec.chibi.head.label)}</text>
+    <text x="34" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">MOTO / MANIOBRA</text>
+    <text x="34" y="65" fill="${rarity.textAccent}" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="800">${escapeXml(spec.moto.model.label)}</text>
 
     <line x1="310" y1="16" x2="310" y2="70" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="2"/>
-    <text x="340" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">SKIN / PALETA</text>
-    <text x="340" y="65" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="800">${escapeXml(spec.chibi.palette.label)}</text>
+    <text x="340" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">PINTURA / LIVERY</text>
+    <text x="340" y="65" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="800">${escapeXml(spec.moto.palette.label)}</text>
 
     <line x1="600" y1="16" x2="600" y2="70" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="2"/>
-    <text x="630" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">EXPRESIÓN</text>
-    <text x="630" y="65" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="700">${escapeXml(spec.chibi.mouth.label)}</text>
+    <text x="630" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">EFECTO / EXTRA</text>
+    <text x="630" y="65" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700">${escapeXml(spec.moto.extra.label)}</text>
   </g>
 
   <g transform="translate(110, 1066)">

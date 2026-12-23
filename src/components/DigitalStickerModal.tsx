@@ -291,26 +291,24 @@ export function DigitalStickerModal({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Personaje</span>
+                <span className="text-slate-400">Moto / Maniobra</span>
+                <span className="font-semibold text-white">{spec.moto.model.label}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400">Pintura y Gráfica</span>
                 <span className="font-semibold text-white">
-                  {spec.chibi.head.label} · {spec.chibi.pose.label}
+                  {spec.moto.palette.label} · {spec.moto.decal.label}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Skin y Patrón</span>
+                <span className="text-slate-400">Llantas / Óptica</span>
                 <span className="font-semibold text-white">
-                  {spec.chibi.palette.label} · {spec.chibi.pattern.label}
+                  {spec.moto.wheel.label} · {spec.moto.detail.label}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Ojos / Boca</span>
-                <span className="font-semibold text-white">
-                  {spec.chibi.eyes.label} · {spec.chibi.mouth.label}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Extra</span>
-                <span className="font-semibold text-white">{spec.chibi.accessory.label}</span>
+                <span className="text-slate-400">Efecto Stunt</span>
+                <span className="font-semibold text-white">{spec.moto.extra.label}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-400">Serial Único</span>

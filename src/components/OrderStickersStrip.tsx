@@ -229,15 +229,15 @@ export function OrderStickersStrip({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Personaje</span>
+                <span className="text-slate-400">Moto / Stunt</span>
                 <span className="font-semibold text-white text-right">
-                  {spec.chibi.head.label} · {spec.chibi.palette.label}
+                  {spec.moto.model.label} · {spec.moto.palette.label}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-400">Detalles</span>
                 <span className="font-semibold text-slate-200 text-right">
-                  {spec.chibi.eyes.label} · {spec.chibi.mouth.label}
+                  {spec.moto.decal.label} · {spec.moto.extra.label}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
