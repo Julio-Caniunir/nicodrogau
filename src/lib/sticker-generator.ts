@@ -491,7 +491,12 @@ function namespaceSvgIds(svg: string, prefix: string): string {
 
 export function buildStickerSvgMarkup(
   spec: DigitalStickerSpec,
-  options?: { embeddedLogoDataUrl?: string | null; logoHref?: string | null; responsive?: boolean }
+  options?: {
+    embeddedLogoDataUrl?: string | null;
+    embeddedArtDataUrl?: string | null;
+    logoHref?: string | null;
+    responsive?: boolean;
+  }
 ): string {
   const { backdropSvg, characterSvg } = buildStickerCardLayers(spec, options);
   const svgWidth = options?.responsive ? '100%' : '1080';
@@ -510,7 +515,12 @@ export function buildStickerSvgMarkup(
  */
 export function buildStickerCardLayers(
   spec: DigitalStickerSpec,
-  options?: { embeddedLogoDataUrl?: string | null; logoHref?: string | null; responsive?: boolean }
+  options?: {
+    embeddedLogoDataUrl?: string | null;
+    embeddedArtDataUrl?: string | null;
+    logoHref?: string | null;
+    responsive?: boolean;
+  }
 ): { backdropSvg: string; characterSvg: string } {
   const { rarity, pattern, identiconMatrix } = spec;
   const safeTitle = escapeXml(
@@ -536,7 +546,9 @@ export function buildStickerCardLayers(
     }
   }
 
-  const motoArtSvg = buildMotoStickerSvg(spec.moto);
+  const motoArtSvg = buildMotoStickerSvg(spec.moto, {
+    embeddedArtDataUrl: options?.embeddedArtDataUrl,
+  });
 
   const logoSrc = options?.embeddedLogoDataUrl || options?.logoHref || null;
   const logoBlock = logoSrc
@@ -581,7 +593,7 @@ export function buildStickerCardLayers(
     <text x="20" y="24" fill="#CBD5E1" font-family="system-ui, -apple-system, sans-serif" font-size="19" font-weight="700" letter-spacing="2.8">STICKER DIGITAL OFICIAL · NICODOGRAU.CL</text>
   </g>
 
-  <g transform="translate(246, 196) scale(1.4)">
+  <g transform="translate(226, 186) scale(1.5)">
     ${motoArtSvg}
   </g>
 
@@ -598,12 +610,12 @@ export function buildStickerCardLayers(
     <text x="34" y="65" fill="${rarity.textAccent}" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="800">${escapeXml(spec.moto.model.label)}</text>
 
     <line x1="310" y1="16" x2="310" y2="70" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="2"/>
-    <text x="340" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">PINTURA / LIVERY</text>
-    <text x="340" y="65" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="800">${escapeXml(spec.moto.palette.label)}</text>
+    <text x="340" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">PINTURA / SERIE</text>
+    <text x="340" y="65" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="800">${escapeXml(spec.moto.colorway.label)}</text>
 
     <line x1="600" y1="16" x2="600" y2="70" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="2"/>
-    <text x="630" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">EFECTO / EXTRA</text>
-    <text x="630" y="65" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700">${escapeXml(spec.moto.extra.label)}</text>
+    <text x="630" y="34" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">ACABADO / ESTELA</text>
+    <text x="630" y="65" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700">${escapeXml(spec.moto.aura.label)}</text>
   </g>
 
   <g transform="translate(110, 1066)">

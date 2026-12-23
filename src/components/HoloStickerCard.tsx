@@ -36,18 +36,27 @@ export function HoloStickerCard({
   characterSvg,
   rarityId,
   accentColor,
+  size = 'default',
 }: {
   backdropSvg: string;
   characterSvg: string;
   rarityId: string;
   accentColor: string;
+  size?: 'default' | 'lg' | 'xl';
 }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
   const [interacting, setInteracting] = useState(false);
 
   useEffect(() => {
-    return () => {
+    const sizeClass =
+    size === 'xl'
+      ? 'max-w-[340px] sm:max-w-[430px]'
+      : size === 'lg'
+        ? 'max-w-[310px] sm:max-w-[360px]'
+        : 'max-w-[300px]';
+
+  return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     };
   }, []);
@@ -106,6 +115,13 @@ export function HoloStickerCard({
     el.style.setProperty('--holo-scale', '1');
   }
 
+  const sizeClass =
+    size === 'xl'
+      ? 'max-w-[340px] sm:max-w-[430px]'
+      : size === 'lg'
+        ? 'max-w-[310px] sm:max-w-[360px]'
+        : 'max-w-[300px]';
+
   return (
     <div className="w-full flex flex-col items-center gap-2">
       <div className="holo-stage w-full flex justify-center py-2">
@@ -128,7 +144,7 @@ export function HoloStickerCard({
               ? `0 24px 48px -12px rgba(0,0,0,0.85), 0 0 36px -6px ${accentColor}66`
               : `0 18px 36px -14px rgba(0,0,0,0.8), 0 0 22px -10px ${accentColor}40`,
           }}
-          className={`holo-card w-full max-w-[300px] aspect-[4/5] rounded-2xl border border-white/15 [&_svg]:w-full [&_svg]:h-full [&_svg]:block select-none ${interacting ? 'is-interacting' : ''
+          className={`holo-card w-full ${sizeClass} aspect-[4/5] rounded-2xl border border-white/15 [&_svg]:w-full [&_svg]:h-full [&_svg]:block select-none ${interacting ? 'is-interacting' : ''
             }`}
         >
           {/* 1. Fondo y marco de tarjeta */}

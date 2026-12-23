@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, FileCode2, Sparkles, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, FileCode2, Maximize2, Minimize2, Sparkles, X } from 'lucide-react';
 import { HoloStickerCard } from '@/components/HoloStickerCard';
 import {
   buildStickerCardLayers,
@@ -66,10 +66,12 @@ export function DigitalStickerModal({
 }) {
   const [index, setIndex] = useState(initialIndex);
   const [downloadingPng, setDownloadingPng] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
   const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   useEffect(() => {
     setIndex(initialIndex);
+    if (!open) setFocusMode(false);
   }, [initialIndex, open]);
 
   const safeIdx = index >= ticketNumbers.length ? 0 : index;
@@ -113,9 +115,9 @@ export function DigitalStickerModal({
     () =>
       spec
         ? buildStickerCardLayers(spec, {
-            responsive: true,
-            logoHref: '/images/brand/logo-nicodograu.webp',
-          })
+          responsive: true,
+          logoHref: '/images/brand/logo-nicodograu.webp',
+        })
         : null,
     [spec]
   );
@@ -124,8 +126,14 @@ export function DigitalStickerModal({
 
   async function handleDownloadSvg() {
     if (!spec) return;
-    const logoDataUrl = await loadImageAsDataUrl('/images/brand/logo-nicodograu.png');
-    const fullSvg = buildStickerSvgMarkup(spec, { embeddedLogoDataUrl: logoDataUrl });
+    const [logoDataUrl, artDataUrl] = await Promise.all([
+      loadImageAsDataUrl('/images/brand/logo-nicodograu.png'),
+      loadImageAsDataUrl(spec.moto.model.pngPath),
+    ]);
+    const fullSvg = buildStickerSvgMarkup(spec, {
+      embeddedLogoDataUrl: logoDataUrl,
+      embeddedArtDataUrl: artDataUrl,
+    });
     const blob = new Blob([fullSvg], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -139,8 +147,14 @@ export function DigitalStickerModal({
     if (!spec) return;
     setDownloadingPng(true);
     try {
-      const logoDataUrl = await loadImageAsDataUrl('/images/brand/logo-nicodograu.png');
-      const fullSvg = buildStickerSvgMarkup(spec, { embeddedLogoDataUrl: logoDataUrl });
+      const [logoDataUrl, artDataUrl] = await Promise.all([
+        loadImageAsDataUrl('/images/brand/logo-nicodograu.png'),
+        loadImageAsDataUrl(spec.moto.model.pngPath),
+      ]);
+      const fullSvg = buildStickerSvgMarkup(spec, {
+        embeddedLogoDataUrl: logoDataUrl,
+        embeddedArtDataUrl: artDataUrl,
+      });
       const svgBlob = new Blob([fullSvg], { type: 'image/svg+xml;charset=utf-8' });
       const svgUrl = URL.createObjectURL(svgBlob);
 
@@ -179,7 +193,9 @@ export function DigitalStickerModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-3xl rounded-3xl bg-[#0C1018] border border-white/15 overflow-hidden shadow-2xl my-auto"
+        className={`w-full ${
+          focusMode ? 'max-w-2xl' : 'max-w-4xl'
+        } rounded-3xl bg-[#0C1018] border border-white/15 overflow-hidden shadow-2xl my-auto transition-all`}
       >
         {/* Cabecera */}
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-[#0E131D] border-b border-white/10">
@@ -195,20 +211,49 @@ export function DigitalStickerModal({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar visor de sticker"
-            className="h-8 w-8 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 inline-flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setFocusMode((f) => !f)}
+              className="h-8 px-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[11px] font-semibold text-slate-200 inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              {focusMode ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5 text-[#FF7A45]" />
+                  <span>Ver Ficha</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5 text-[#FF7A45]" />
+                  <span>Solo Carta</span>
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Cerrar visor de sticker"
+              className="h-8 w-8 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 inline-flex items-center justify-center cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Vista previa + Navegación */}
-        <div className="p-4 sm:p-6 grid md:grid-cols-12 gap-6 items-center bg-[#07090E]">
-          <div className="md:col-span-6 flex flex-col items-center gap-3">
-            <div className="w-full flex items-center justify-center gap-2">
+        <div
+          className={`p-4 sm:p-6 bg-[#07090E] ${
+            focusMode
+              ? 'flex flex-col items-center justify-center gap-4 py-6 sm:py-8'
+              : 'grid md:grid-cols-12 gap-6 items-center'
+          }`}
+        >
+          <div
+            className={`${
+              focusMode ? 'w-full' : 'md:col-span-7'
+            } flex flex-col items-center gap-3`}
+          >
+            <div className="w-full flex items-center justify-center gap-2 sm:gap-3">
               {ticketNumbers.length > 1 && (
                 <button
                   type="button"
@@ -216,7 +261,7 @@ export function DigitalStickerModal({
                     setIndex((i) => (i - 1 + ticketNumbers.length) % ticketNumbers.length)
                   }
                   aria-label="Sticker anterior"
-                  className="hidden sm:inline-flex shrink-0 w-9 h-9 rounded-full bg-white/5 hover:bg-[#FF5A1F] border border-white/15 text-white items-center justify-center transition-colors cursor-pointer"
+                  className="hidden sm:inline-flex shrink-0 w-10 h-10 rounded-full bg-white/5 hover:bg-[#FF5A1F] border border-white/15 text-white items-center justify-center transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -227,6 +272,7 @@ export function DigitalStickerModal({
                 characterSvg={cardLayers.characterSvg}
                 rarityId={spec.rarity.id}
                 accentColor={spec.rarity.accent}
+                size={focusMode ? 'xl' : 'lg'}
               />
 
               {ticketNumbers.length > 1 && (
@@ -234,7 +280,7 @@ export function DigitalStickerModal({
                   type="button"
                   onClick={() => setIndex((i) => (i + 1) % ticketNumbers.length)}
                   aria-label="Siguiente sticker"
-                  className="hidden sm:inline-flex shrink-0 w-9 h-9 rounded-full bg-white/5 hover:bg-[#FF5A1F] border border-white/15 text-white items-center justify-center transition-colors cursor-pointer"
+                  className="hidden sm:inline-flex shrink-0 w-10 h-10 rounded-full bg-white/5 hover:bg-[#FF5A1F] border border-white/15 text-white items-center justify-center transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
@@ -270,7 +316,8 @@ export function DigitalStickerModal({
             )}
           </div>
 
-          <div className="md:col-span-6 space-y-4">
+          {!focusMode && (
+          <div className="md:col-span-5 space-y-4">
             <div className="rounded-2xl bg-[#0C1018] border border-white/10 p-4 space-y-2.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-400">Rareza</span>
@@ -295,20 +342,12 @@ export function DigitalStickerModal({
                 <span className="font-semibold text-white">{spec.moto.model.label}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Pintura y Gráfica</span>
-                <span className="font-semibold text-white">
-                  {spec.moto.palette.label} · {spec.moto.decal.label}
-                </span>
+                <span className="text-slate-400">Pintura / Serie</span>
+                <span className="font-semibold text-white">{spec.moto.colorway.label}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Llantas / Óptica</span>
-                <span className="font-semibold text-white">
-                  {spec.moto.wheel.label} · {spec.moto.detail.label}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Efecto Stunt</span>
-                <span className="font-semibold text-white">{spec.moto.extra.label}</span>
+                <span className="text-slate-400">Acabado / Estela</span>
+                <span className="font-semibold text-white">{spec.moto.aura.label}</span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-400">Serial Único</span>
@@ -330,11 +369,10 @@ export function DigitalStickerModal({
                       }}
                       type="button"
                       onClick={() => setIndex(idx)}
-                      className={`snap-center shrink-0 px-2.5 py-1 rounded-lg font-mono-num text-xs font-bold border cursor-pointer transition-colors ${
-                        idx === safeIdx
-                          ? 'bg-[#FF5A1F] text-white border-orange-300'
-                          : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/25'
-                      }`}
+                      className={`snap-center shrink-0 px-2.5 py-1 rounded-lg font-mono-num text-xs font-bold border cursor-pointer transition-colors ${idx === safeIdx
+                        ? 'bg-[#FF5A1F] text-white border-orange-300'
+                        : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/25'
+                        }`}
                     >
                       #{num}
                     </button>
@@ -363,6 +401,7 @@ export function DigitalStickerModal({
               </button>
             </div>
           </div>
+          )}
         </div>
       </div>
     </div>
