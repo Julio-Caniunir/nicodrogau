@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+deploy_package/
+*.zip
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+data/
+uploads/
+*.log

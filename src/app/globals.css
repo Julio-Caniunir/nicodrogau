@@ -1,0 +1,669 @@
+@import "tailwindcss";
+
+:root {
+  --bg-void: #06070a;
+  --bg-surface: #0d1118;
+  --bg-elevated: #141923;
+  --fg-main: #f8fafc;
+  --fg-muted: #94a3b8;
+  --accent-ktm: #ff5a1f;
+  --accent-spray: #e11d48;
+  --accent-emerald: #10b981;
+}
+
+html {
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--bg-void);
+  color: var(--fg-main);
+  font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+}
+
+.font-mono-num {
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.glass-panel {
+  background: rgba(8, 10, 15, 0.86);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.studio-glow {
+  box-shadow: 0 10px 36px -10px rgba(255, 90, 31, 0.45);
+}
+
+.garage-grid-bg {
+  background-image:
+    radial-gradient(rgba(255, 90, 31, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* EFECTO CARTA HOLOGRAFICA 3D (inspirado en simeydotme/PrQKgo) */
+.holo-stage {
+  perspective: 950px;
+  touch-action: none;
+}
+
+.holo-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--holo-scale, 1));
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 320ms ease;
+  will-change: transform;
+}
+
+.holo-card.is-interacting {
+  transition: box-shadow 180ms ease;
+}
+
+.holo-layer-back,
+.holo-layer-character,
+.holo-foil,
+.holo-sparkles,
+.holo-sparkles-front,
+.holo-glare {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.holo-layer-back {
+  z-index: 10;
+  transform: translateZ(6px);
+}
+
+.holo-layer-character {
+  z-index: 20;
+  transform: translateZ(26px);
+  filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.55));
+}
+
+.holo-glare {
+  z-index: 30;
+  transform: translateZ(34px);
+}
+
+/* SHADERS DIFERENTES POR RAREZA (inspirado en simeydotme/pokemon-cards-css) */
+.holo-sparkles {
+  z-index: 12;
+  transform: translateZ(10px);
+  background-image: url("/images/effects/sparkles.gif");
+  background-position: 50% 50%;
+  background-size: 145% 145%;
+  mix-blend-mode: color-dodge;
+  opacity: var(--sparkle-opacity, 0.72);
+  transition: opacity 240ms ease;
+}
+
+.holo-sparkles-front {
+  z-index: 32;
+  transform: translateZ(34px);
+  background-image: url("/images/effects/sparkles.gif");
+  background-position: calc(45% + var(--px-left, 0.5) * 10%) calc(45% + var(--px-top, 0.5) * 10%);
+  background-size: 155% 155%;
+  mix-blend-mode: color-dodge;
+  opacity: var(--sparkle-front-opacity, 0.16);
+  transition: opacity 240ms ease;
+}
+
+/* Base comun de .holo-foil (se personaliza por cada rareza abajo) */
+.holo-foil {
+  z-index: 14;
+  transform: translateZ(12px);
+  mix-blend-mode: color-dodge;
+  opacity: var(--foil-opacity, 0.45);
+  transition: opacity 240ms ease;
+}
+
+/* 1) COMUN -> Reverse Holo (satinado metalico -45deg) */
+.holo-card[data-rarity="common"] {
+  --foil-opacity: 0.36;
+  --sparkle-opacity: 0.45;
+  --sparkle-front-opacity: 0.05;
+  --glare-opacity: 0.36;
+}
+.holo-card[data-rarity="common"] .holo-foil {
+  background-image:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), #ffffff 5%, #000000 50%, #ffffff 80%),
+    linear-gradient(-45deg, #000000 15%, #ffffff, #000000 85%);
+  background-blend-mode: soft-light, difference;
+  background-size: 120% 120%, 200% 200%;
+  background-position:
+    center center,
+    calc(100% * var(--px-left, 0.5)) calc(100% * var(--px-top, 0.5));
+  filter: brightness(0.65) contrast(1.45) saturate(1.1);
+}
+
+/* 2) POCO COMUN -> Regular Holo (scanlines 90deg + bandas 110deg) */
+.holo-card[data-rarity="uncommon"] {
+  --foil-opacity: 0.5;
+  --sparkle-opacity: 0.6;
+  --sparkle-front-opacity: 0.07;
+  --glare-opacity: 0.42;
+}
+.holo-card[data-rarity="uncommon"] .holo-foil {
+  background-image:
+    repeating-linear-gradient(
+      110deg,
+      hsl(283, 70%, 58%),
+      hsl(215, 80%, 58%),
+      hsl(145, 70%, 48%),
+      hsl(53, 85%, 58%),
+      hsl(350, 80%, 58%),
+      hsl(283, 70%, 58%)
+    ),
+    repeating-linear-gradient(
+      90deg,
+      #000000 0px,
+      #000000 2px,
+      #666666 2px,
+      #666666 4px
+    );
+  background-blend-mode: color-dodge;
+  background-size: 320% 320%, 100% 100%;
+  background-position:
+    var(--holo-pos-x, 50%) var(--holo-pos-y, 50%),
+    center center;
+  filter: brightness(calc((var(--pointer-from-center, 0.2) * 0.35) + 0.72)) contrast(1.55);
+}
+
+/* 2.5) BRONCE -> Brushed Bronze Foil */
+.holo-card[data-rarity="copper"] {
+  --foil-opacity: 0.52;
+  --sparkle-opacity: 0.58;
+  --sparkle-front-opacity: 0.08;
+  --glare-opacity: 0.45;
+}
+.holo-card[data-rarity="copper"] .holo-foil {
+  background-image:
+    repeating-linear-gradient(
+      125deg,
+      rgba(120, 53, 15, 0.4) 0px,
+      rgba(245, 158, 11, 0.45) 2px,
+      rgba(253, 224, 71, 0.35) 3px,
+      rgba(120, 53, 15, 0.4) 6px
+    ),
+    linear-gradient(var(--pointer-deg, 130deg), rgba(245, 158, 11, 0.15), rgba(251, 191, 36, 0.65), rgba(180, 83, 9, 0.15));
+  background-blend-mode: overlay;
+  background-size: 160% 160%, 240% 240%;
+  background-position: center center, var(--holo-pos-x, 50%) var(--holo-pos-y, 50%);
+  filter: brightness(0.9) contrast(1.45) saturate(1.3);
+}
+
+/* 3) RARO -> Cosmos Holo (galaxia + franjas 82deg + halo hielo) */
+.holo-card[data-rarity="rare"] {
+  --foil-opacity: 0.64;
+  --sparkle-opacity: 0.78;
+  --sparkle-front-opacity: 0.09;
+  --glare-opacity: 0.48;
+}
+.holo-card[data-rarity="rare"] .holo-foil {
+  background-image:
+    url("/images/effects/sparkles.gif"),
+    repeating-linear-gradient(
+      82deg,
+      hsl(53, 70%, 60%) 4%,
+      hsl(93, 60%, 52%) 8%,
+      hsl(176, 60%, 50%) 12%,
+      hsl(228, 65%, 56%) 16%,
+      hsl(283, 65%, 56%) 20%,
+      hsl(326, 65%, 52%) 24%,
+      hsl(53, 70%, 60%) 28%
+    ),
+    radial-gradient(
+      farthest-corner circle at var(--mx, 50%) var(--my, 50%),
+      hsla(180, 100%, 89%, 0.55) 5%,
+      hsla(180, 20%, 55%, 0.3) 40%,
+      hsla(0, 0%, 0%, 0.65) 85%
+    );
+  background-blend-mode: screen, overlay;
+  background-size: 135% 135%, 240% 240%, 150% 150%;
+  background-position:
+    50% 50%,
+    var(--holo-pos-x, 50%) var(--holo-pos-y, 50%),
+    center center;
+  filter: brightness(0.88) contrast(1.4) saturate(1.3);
+}
+
+/* 3.5) PLATA ARTICA -> Frost Mirror Foil */
+.holo-card[data-rarity="silver-ice"] {
+  --foil-opacity: 0.64;
+  --sparkle-opacity: 0.76;
+  --sparkle-front-opacity: 0.11;
+  --glare-opacity: 0.58;
+}
+.holo-card[data-rarity="silver-ice"] .holo-foil {
+  background-image:
+    linear-gradient(
+      var(--pointer-deg, 120deg),
+      transparent 10%,
+      rgba(226, 232, 240, 0.75) 35%,
+      rgba(186, 230, 253, 0.9) 50%,
+      rgba(226, 232, 240, 0.75) 65%,
+      transparent 90%
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(148, 163, 184, 0.1) 0px,
+      rgba(255, 255, 255, 0.25) 2px,
+      rgba(148, 163, 184, 0.1) 4px
+    );
+  background-blend-mode: screen;
+  background-size: 240% 240%, 100% 100%;
+  background-position: var(--holo-pos-x, 50%) var(--holo-pos-y, 50%), center center;
+  filter: brightness(1) contrast(1.35);
+}
+
+/* 4) SUPER RARO -> V-Strike Diagonal Holo (bandas anchas en V electrica) */
+.holo-card[data-rarity="super-rare"] {
+  --foil-opacity: 0.66;
+  --sparkle-opacity: 0.8;
+  --sparkle-front-opacity: 0.1;
+  --glare-opacity: 0.5;
+}
+.holo-card[data-rarity="super-rare"] .holo-foil {
+  background-image:
+    repeating-linear-gradient(
+      -52deg,
+      rgba(6, 182, 212, 0.08) 0%,
+      rgba(34, 211, 238, 0.65) 4%,
+      rgba(59, 130, 246, 0.55) 8%,
+      rgba(6, 182, 212, 0.08) 12%
+    ),
+    repeating-linear-gradient(
+      52deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.25) 3%,
+      transparent 6%
+    );
+  background-blend-mode: screen;
+  background-size: 220% 220%, 180% 180%;
+  background-position:
+    var(--holo-pos-x, 50%) var(--holo-pos-y, 50%),
+    calc(100% - var(--holo-pos-x, 50%)) var(--holo-pos-y, 50%);
+  filter: brightness(0.92) contrast(1.45) saturate(1.3);
+}
+
+/* 5) ULTRA RARO -> Amazing Burst Foil (explosion radial neon + sparkles) */
+.holo-card[data-rarity="ultra-rare"] {
+  --foil-opacity: 0.72;
+  --sparkle-opacity: 0.86;
+  --sparkle-front-opacity: 0.12;
+  --glare-opacity: 0.54;
+}
+.holo-card[data-rarity="ultra-rare"] .holo-foil {
+  background-image:
+    radial-gradient(
+      circle at var(--mx, 50%) var(--my, 50%),
+      rgba(236, 72, 153, 0.85) 0%,
+      rgba(244, 114, 182, 0.45) 26%,
+      rgba(168, 85, 247, 0.45) 50%,
+      rgba(0, 231, 255, 0.35) 75%,
+      transparent 100%
+    ),
+    repeating-linear-gradient(
+      var(--pointer-deg, 120deg),
+      rgba(255, 255, 255, 0.05) 0%,
+      rgba(244, 114, 182, 0.35) 5%,
+      rgba(255, 255, 255, 0.05) 10%
+    );
+  background-blend-mode: color-dodge;
+  background-size: 160% 160%, 240% 240%;
+  background-position: center center, var(--holo-pos-x, 50%) var(--holo-pos-y, 50%);
+  filter: brightness(0.95) contrast(1.5) saturate(1.5);
+}
+
+/* 5.5) VOLTIO -> Volt Grid Foil (malla electrica lima/neon) */
+.holo-card[data-rarity="toxic-volt"] {
+  --foil-opacity: 0.72;
+  --sparkle-opacity: 0.84;
+  --sparkle-front-opacity: 0.12;
+  --glare-opacity: 0.52;
+}
+.holo-card[data-rarity="toxic-volt"] .holo-foil {
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(132, 204, 22, 0.35) 0px,
+      transparent 2px,
+      transparent 14px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(163, 230, 53, 0.35) 0px,
+      transparent 2px,
+      transparent 14px
+    ),
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(190, 242, 100, 0.85) 0%, rgba(16, 185, 129, 0.25) 45%, transparent 80%);
+  background-blend-mode: screen;
+  background-size: 100% 100%, 100% 100%, 180% 180%;
+  filter: brightness(0.95) contrast(1.45) saturate(1.4);
+}
+
+/* 6) EPICO -> Radiant Holo (malla cruzada de micro-prismas 45deg / -45deg) */
+.holo-card[data-rarity="epic"] {
+  --foil-opacity: 0.72;
+  --sparkle-opacity: 0.85;
+  --sparkle-front-opacity: 0.11;
+  --glare-opacity: 0.52;
+}
+.holo-card[data-rarity="epic"] .holo-foil {
+  background-image:
+    radial-gradient(
+      farthest-corner ellipse at calc(var(--px-left, 0.5) * 50% + 25%) calc(var(--px-top, 0.5) * 50% + 25%),
+      hsl(0, 0%, 95%) 18%,
+      rgba(56, 189, 248, 0.55) 120%
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(15, 23, 42, 0.75) 0%,
+      rgba(100, 116, 139, 0.45) 1.5%,
+      rgba(226, 232, 240, 0.75) 3%,
+      rgba(100, 116, 139, 0.45) 4.5%,
+      rgba(15, 23, 42, 0.75) 6%
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(15, 23, 42, 0.65) 0%,
+      rgba(148, 163, 184, 0.4) 1.5%,
+      rgba(248, 250, 252, 0.65) 3%,
+      rgba(15, 23, 42, 0.65) 6%
+    );
+  background-blend-mode: soft-light, difference;
+  background-size: 140% 140%, 180% 180%, 180% 180%;
+  background-position:
+    center center,
+    var(--holo-pos-x, 50%) var(--holo-pos-y, 50%),
+    calc(100% - var(--holo-pos-x, 50%)) calc(100% - var(--holo-pos-y, 50%));
+  filter: brightness(0.9) contrast(1.6) saturate(1.35);
+}
+
+/* 6.5) INFERNO -> Ember Flame Foil (ondas de fuego carmesi/ambar) */
+.holo-card[data-rarity="crimson-blaze"] {
+  --foil-opacity: 0.78;
+  --sparkle-opacity: 0.88;
+  --sparkle-front-opacity: 0.13;
+  --glare-opacity: 0.54;
+}
+.holo-card[data-rarity="crimson-blaze"] .holo-foil {
+  background-image:
+    repeating-linear-gradient(
+      165deg,
+      rgba(239, 68, 68, 0.55) 0%,
+      rgba(249, 115, 22, 0.65) 8%,
+      rgba(253, 224, 71, 0.45) 14%,
+      rgba(127, 29, 29, 0.55) 22%
+    ),
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(251, 146, 60, 0.75) 5%, transparent 65%);
+  background-blend-mode: hard-light;
+  background-size: 240% 240%, 160% 160%;
+  background-position: var(--holo-pos-x, 50%) var(--holo-pos-y, 50%), center center;
+  filter: brightness(0.95) contrast(1.5) saturate(1.5);
+}
+
+/* 7) TITAN VMAX -> Polychrome Wave Foil (ondas cruzadas multicolor cromo) */
+.holo-card[data-rarity="vmax"] {
+  --foil-opacity: 0.78;
+  --sparkle-opacity: 0.9;
+  --sparkle-front-opacity: 0.13;
+  --glare-opacity: 0.56;
+}
+.holo-card[data-rarity="vmax"] .holo-foil {
+  background-image:
+    repeating-linear-gradient(
+      135deg,
+      rgba(129, 140, 248, 0.55) 0%,
+      rgba(56, 189, 248, 0.55) 6%,
+      rgba(244, 114, 182, 0.55) 12%,
+      rgba(250, 204, 21, 0.55) 18%,
+      rgba(129, 140, 248, 0.55) 24%
+    ),
+    repeating-linear-gradient(
+      45deg,
+      rgba(0, 0, 0, 0.5) 0px,
+      rgba(255, 255, 255, 0.28) 3px,
+      rgba(0, 0, 0, 0.5) 6px
+    );
+  background-blend-mode: hard-light;
+  background-size: 280% 280%, 140% 140%;
+  background-position:
+    var(--holo-pos-x, 50%) var(--holo-pos-y, 50%),
+    calc(100% - var(--holo-pos-x, 50%)) var(--holo-pos-y, 50%);
+  filter: brightness(0.88) contrast(1.65) saturate(1.4);
+}
+
+/* 8) MITICO -> Rainbow Secret Holo (espectro -30deg + -45deg + glitter) */
+.holo-card[data-rarity="mythic"] {
+  --foil-opacity: 0.82;
+  --sparkle-opacity: 0.92;
+  --sparkle-front-opacity: 0.14;
+  --glare-opacity: 0.56;
+}
+.holo-card[data-rarity="mythic"] .holo-foil {
+  background-image:
+    linear-gradient(-45deg, hsl(0, 62%, 45%), hsl(180, 65%, 45%)),
+    url("/images/effects/sparkles.gif"),
+    linear-gradient(
+      var(--pointer-deg, -30deg),
+      hsl(0, 65%, 46%),
+      hsl(40, 65%, 48%),
+      hsl(90, 65%, 42%),
+      hsl(180, 65%, 45%),
+      hsl(210, 65%, 48%),
+      hsl(280, 65%, 44%),
+      hsl(0, 65%, 46%)
+    );
+  background-blend-mode: luminosity, soft-light;
+  background-size: 200% 200%, 145% 145%, 360% 360%;
+  background-position:
+    calc(25% + 50% * var(--px-left, 0.5)) calc(25% + 50% * var(--px-top, 0.5)),
+    50% 50%,
+    var(--holo-pos-x, 50%) var(--holo-pos-y, 50%);
+  filter: brightness(calc((var(--pointer-from-center, 0.2) * 0.28) + 0.72)) contrast(1.9) saturate(1.1);
+}
+
+/* 8.5) VACIO COSMICO -> Void Nebula Foil (doble vortice violeta/indigo) */
+.holo-card[data-rarity="cosmic-void"] {
+  --foil-opacity: 0.88;
+  --sparkle-opacity: 0.96;
+  --sparkle-front-opacity: 0.16;
+  --glare-opacity: 0.6;
+}
+.holo-card[data-rarity="cosmic-void"] .holo-foil {
+  background-image:
+    url("/images/effects/sparkles.gif"),
+    conic-gradient(
+      from var(--pointer-deg, 45deg) at var(--mx, 50%) var(--my, 50%),
+      rgba(168, 85, 247, 0.85),
+      rgba(79, 70, 229, 0.75),
+      rgba(236, 72, 153, 0.85),
+      rgba(56, 189, 248, 0.75),
+      rgba(168, 85, 247, 0.85)
+    );
+  background-blend-mode: color-dodge;
+  background-size: 145% 145%, 180% 180%;
+  filter: brightness(0.85) contrast(1.6) saturate(1.7);
+}
+
+/* 9) LEGENDARIO -> Secret Rare Gold Foil (conic-gradient + doble glitter + oro 45deg) */
+.holo-card[data-rarity="legendary"] {
+  --foil-opacity: 0.92;
+  --sparkle-opacity: 1;
+  --sparkle-front-opacity: 0.18;
+  --glare-opacity: 0.62;
+}
+.holo-card[data-rarity="legendary"] .holo-foil {
+  background-image:
+    url("/images/effects/sparkles.gif"),
+    linear-gradient(45deg, hsla(46, 95%, 52%, 0.7), hsla(52, 100%, 72%, 0.75)),
+    conic-gradient(
+      from var(--pointer-deg, 0deg),
+      hsl(180, 90%, 60%),
+      hsl(280, 90%, 65%),
+      hsl(46, 100%, 60%),
+      hsl(330, 90%, 62%),
+      hsl(180, 90%, 60%)
+    ),
+    radial-gradient(
+      farthest-corner circle at var(--mx, 50%) var(--my, 50%),
+      hsla(0, 0%, 100%, 0.45) 10%,
+      hsla(46, 95%, 50%, 0.2) 60%,
+      hsla(0, 0%, 0%, 0.75) 95%
+    );
+  background-size: 140% 140%, 100% 100%, 180% 180%, 150% 150%;
+  background-position:
+    calc(42% + var(--px-left, 0.5) * 16%) calc(42% + var(--px-top, 0.5) * 16%),
+    center center,
+    center center,
+    center center;
+  background-blend-mode: soft-light, overlay, hard-light;
+  filter: brightness(calc(0.75 + var(--pointer-from-center, 0.2) * 0.3)) contrast(1.35) saturate(2.1);
+}
+
+/* 10) EXCLUSIVO DO GRAU 1/200 -> Black Label Prismatic (obsidiana espejo + carmesi/oro conico) */
+.holo-card[data-rarity="dograu-god"] {
+  --foil-opacity: 0.96;
+  --sparkle-opacity: 1;
+  --sparkle-front-opacity: 0.22;
+  --glare-opacity: 0.68;
+}
+.holo-card[data-rarity="dograu-god"] .holo-foil {
+  background-image:
+    url("/images/effects/sparkles.gif"),
+    conic-gradient(
+      from var(--pointer-deg, 0deg),
+      #ff2e54,
+      #ff8a00,
+      #fde047,
+      #00e7ff,
+      #ff2e54
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(0, 0, 0, 0.7) 0px,
+      rgba(255, 46, 84, 0.35) 3px,
+      rgba(253, 224, 71, 0.35) 5px,
+      rgba(0, 0, 0, 0.7) 8px
+    );
+  background-size: 135% 135%, 180% 180%, 160% 160%;
+  background-position:
+    calc(50% + var(--px-left, 0.5) * 14%) calc(50% + var(--px-top, 0.5) * 14%),
+    center center,
+    var(--holo-pos-x, 50%) var(--holo-pos-y, 50%);
+  background-blend-mode: screen, difference;
+  filter: brightness(calc(0.85 + var(--pointer-from-center, 0.2) * 0.35)) contrast(1.6) saturate(1.9);
+}
+
+/* 16) RELIQUIA 1/1000 -> Royal Diamond Iridescent (prisma diamante + oro solar) */
+.holo-card[data-rarity="founder-myth"] {
+  --foil-opacity: 1;
+  --sparkle-opacity: 1;
+  --sparkle-front-opacity: 0.25;
+  --glare-opacity: 0.75;
+}
+.holo-card[data-rarity="founder-myth"] .holo-foil {
+  background-image:
+    url("/images/effects/sparkles.gif"),
+    conic-gradient(
+      from var(--pointer-deg, 0deg) at var(--mx, 50%) var(--my, 50%),
+      #ffffff,
+      #7dd3fc,
+      #f0abfc,
+      #fde047,
+      #ffffff
+    ),
+    repeating-linear-gradient(
+      60deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(224, 242, 254, 0.45) 4%,
+      rgba(255, 255, 255, 0.12) 8%
+    ),
+    repeating-linear-gradient(
+      -60deg,
+      rgba(255, 255, 255, 0.12) 0%,
+      rgba(253, 224, 71, 0.4) 4%,
+      rgba(255, 255, 255, 0.12) 8%
+    );
+  background-blend-mode: screen, overlay, difference;
+  background-size: 135% 135%, 180% 180%, 160% 160%, 160% 160%;
+  background-position:
+    50% 50%,
+    center center,
+    var(--holo-pos-x, 50%) var(--holo-pos-y, 50%),
+    calc(100% - var(--holo-pos-x, 50%)) calc(100% - var(--holo-pos-y, 50%));
+  filter: brightness(calc(0.9 + var(--pointer-from-center, 0.2) * 0.35)) contrast(1.5) saturate(1.7);
+}
+
+.holo-glare {
+  background: radial-gradient(
+    farthest-corner circle at var(--mx, 50%) var(--my, 50%),
+    hsla(0, 0%, 100%, 0.72) 8%,
+    hsla(0, 0%, 65%, 0.35) 26%,
+    hsla(0, 0%, 0%, 0.35) 90%
+  );
+  mix-blend-mode: overlay;
+  opacity: var(--glare-opacity, 0.6);
+  transition: opacity 240ms ease;
+}
+
+/* Particulas traseras (detras del sticker Chibi) vs delanteras (muy sutiles sobre el holo) */
+@keyframes holoParticleDrift {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translate3d(0, 0, 0) scale(0.75);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1.25);
+  }
+}
+
+.holo-particle-back,
+.holo-particle-front {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(circle, #ffffff 0%, currentColor 55%, transparent 100%);
+  box-shadow: 0 0 10px currentColor;
+  animation: holoParticleDrift var(--dur, 2.2s) ease-in-out var(--delay, 0s) infinite;
+}
+
+.holo-particle-back {
+  z-index: 15;
+}
+
+.holo-particle-front {
+  z-index: 35;
+  opacity: 0.75;
+}
+
+/* Los niveles de rareza se definen arriba junto con el shader unico de cada carta */
+
+.holo-card.is-interacting .holo-foil {
+  opacity: calc(var(--foil-opacity, 0.35) + 0.16);
+}
+.holo-card.is-interacting .holo-sparkles {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .holo-card {
+    transform: none !important;
+  }
+  .holo-particle-back,
+  .holo-particle-front {
+    animation: none !important;
+  }
+}
