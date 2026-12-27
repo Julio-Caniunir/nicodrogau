@@ -131,7 +131,7 @@ export function StickersShowroomClient() {
           </h1>
           <p className="text-xs sm:text-sm text-slate-400">
             {mode === 'models'
-              ? 'Vista de los 11 stickers HD actuales (con variantes de pintura y acabado sobre las 16 rarezas).'
+              ? 'Vista de los 20 stickers HD únicos de motos y stunt (con 7 variantes de pintura y 5 acabados sobre 16 rarezas).'
               : 'Vista de las 16 rarezas holográficas (desde Común 28% hasta Reliquia 1/1000).'}
           </p>
         </div>
@@ -147,7 +147,7 @@ export function StickersShowroomClient() {
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              11 Modelos &amp; Stunt
+              20 Modelos &amp; Stunt
             </button>
             <button
               type="button"
