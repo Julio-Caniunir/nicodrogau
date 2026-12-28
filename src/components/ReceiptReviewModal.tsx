@@ -125,14 +125,14 @@ export function ReceiptReviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-5"
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-label={`Comprobante ${order.orderCode}`}
       onClick={onClose}
     >
       <div
-        className="max-w-6xl w-full max-h-[94vh] flex flex-col overflow-hidden rounded-3xl bg-[#0C1018] border border-white/15 shadow-2xl"
+        className="max-w-6xl w-full max-h-[94dvh] flex flex-col overflow-hidden rounded-2xl sm:rounded-3xl bg-[#0C1018] border border-white/15 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* CABECERA FIJA */}

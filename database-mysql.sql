@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS `users` (
   `phone` VARCHAR(40) NOT NULL,
   `rut` VARCHAR(30) DEFAULT NULL,
   `password_hash` VARCHAR(255) NOT NULL,
-  `role` ENUM('USER', 'ADMIN') NOT NULL DEFAULT 'USER',
+  `role` ENUM('USER', 'ADMIN', 'SUPERADMIN') NOT NULL DEFAULT 'USER',
+  `email_verified_at` DATETIME(3) DEFAULT NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_users_email` (`email`),
@@ -48,6 +49,7 @@ CREATE TABLE IF NOT EXISTS `raffles` (
   `selection_mode` ENUM('RANDOM', 'MANUAL', 'BOTH') NOT NULL DEFAULT 'BOTH',
   `reservation_minutes` INT NOT NULL DEFAULT 30,
   `status` ENUM('DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED', 'DRAWN') NOT NULL DEFAULT 'DRAFT',
+  `starts_at` DATETIME(3) DEFAULT NULL,
   `draw_date` DATETIME(3) NOT NULL,
   `bank_account_id` VARCHAR(36) DEFAULT NULL,
   `draw_method` ENUM('LIVE_LOCK', 'OFFICIAL_LOTTERY', 'PROVABLY_FAIR') NOT NULL DEFAULT 'PROVABLY_FAIR',
@@ -126,12 +128,26 @@ CREATE TABLE IF NOT EXISTS `raffle_reminders` (
   `raffle_id` VARCHAR(36) NOT NULL,
   `email` VARCHAR(160) NOT NULL,
   `name` VARCHAR(120) DEFAULT NULL,
+  `starting_notified_at` DATETIME(3) DEFAULT NULL,
   `notified_at` DATETIME(3) DEFAULT NULL,
   `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_reminder_raffle_email` (`raffle_id`, `email`),
   KEY `idx_reminders_raffle` (`raffle_id`),
   CONSTRAINT `fk_reminders_raffle` FOREIGN KEY (`raffle_id`) REFERENCES `raffles` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `newsletter_subscribers` (
+  `id` VARCHAR(36) NOT NULL,
+  `email` VARCHAR(160) NOT NULL,
+  `name` VARCHAR(120) DEFAULT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `unsubscribe_token` VARCHAR(64) NOT NULL,
+  `created_at` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_newsletter_email` (`email`),
+  UNIQUE KEY `uq_newsletter_token` (`unsubscribe_token`),
+  KEY `idx_newsletter_active` (`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

@@ -6,11 +6,13 @@ import {
   ChevronRight,
   Images,
   Maximize2,
+  Play,
   X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { ZoomableReceiptViewer } from '@/components/ZoomableReceiptViewer';
+import { isVideoUrl } from '@/lib/media';
 
 export function PrizeGallery({
   mainImage,
@@ -37,6 +39,7 @@ export function PrizeGallery({
 
   const safeIdx = activeIdx >= images.length ? 0 : activeIdx;
   const activeSrc = images[safeIdx] || mainImage;
+  const activeIsVideo = isVideoUrl(activeSrc);
 
   const goPrev = useCallback(() => {
     setZoom(1);
@@ -87,27 +90,40 @@ export function PrizeGallery({
             : 'rounded-2xl border border-white/10 aspect-[16/10]'
         }`}
       >
-        {/* Fondo ambientado */}
-        <img
-          src={activeSrc}
-          alt=""
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-30 pointer-events-none"
-        />
-
-        {/* Imagen completa sin cortes */}
-        <button
-          type="button"
-          onClick={openLightbox}
-          aria-label={`Ampliar foto ${safeIdx + 1} de ${title}`}
-          className="relative z-10 w-full h-full flex items-center justify-center cursor-zoom-in"
-        >
+        {/* Fondo ambientado (solo para imágenes) */}
+        {!activeIsVideo && (
           <img
             src={activeSrc}
-            alt={`${title} · foto ${safeIdx + 1}`}
-            className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.015]"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-30 pointer-events-none"
           />
-        </button>
+        )}
+
+        {/* Video o imagen completa sin cortes */}
+        {activeIsVideo ? (
+          <video
+            key={activeSrc}
+            src={activeSrc}
+            controls
+            playsInline
+            preload="metadata"
+            className="relative z-10 w-full h-full object-contain bg-black"
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={openLightbox}
+            aria-label={`Ampliar foto ${safeIdx + 1} de ${title}`}
+            className="relative z-10 w-full h-full flex items-center justify-center cursor-zoom-in"
+          >
+            <img
+              src={activeSrc}
+              alt={`${title} · foto ${safeIdx + 1}`}
+              className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.015]"
+            />
+          </button>
+        )}
 
         {/* Controles previos / siguiente */}
         {images.length > 1 && (
@@ -183,13 +199,30 @@ export function PrizeGallery({
                     ? 'border-[#FF5A1F] ring-2 ring-[#FF5A1F]/40 opacity-100'
                     : 'border-white/10 opacity-60 hover:opacity-100'
                 }`}
-                aria-label={`Ver foto ${idx + 1} de ${title}`}
+                aria-label={`Ver ${isVideoUrl(src) ? 'video' : 'foto'} ${idx + 1} de ${title}`}
               >
-                <img
-                  src={src}
-                  alt={`${title} miniatura ${idx + 1}`}
-                  className="w-full h-full object-cover"
-                />
+                {isVideoUrl(src) ? (
+                  <>
+                    <video
+                      src={src}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30">
+                      <span className="w-6 h-6 rounded-full bg-black/75 border border-white/25 flex items-center justify-center text-white">
+                        <Play className="w-3 h-3 fill-current ml-0.5" />
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <img
+                    src={src}
+                    alt={`${title} miniatura ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                )}
               </button>
             );
           })}
@@ -221,25 +254,29 @@ export function PrizeGallery({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
-                aria-label="Alejar foto"
-                className="h-8 w-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 inline-flex items-center justify-center cursor-pointer"
-              >
-                <ZoomOut className="w-4 h-4" />
-              </button>
-              <span className="font-mono-num text-[11px] text-slate-300 w-10 text-center">
-                {Math.round(zoom * 100)}%
-              </span>
-              <button
-                type="button"
-                onClick={() => setZoom((z) => Math.min(4, Number((z + 0.25).toFixed(2))))}
-                aria-label="Acercar foto"
-                className="h-8 w-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 inline-flex items-center justify-center cursor-pointer"
-              >
-                <ZoomIn className="w-4 h-4" />
-              </button>
+              {!activeIsVideo && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}
+                    aria-label="Alejar foto"
+                    className="h-8 w-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <ZoomOut className="w-4 h-4" />
+                  </button>
+                  <span className="font-mono-num text-[11px] text-slate-300 w-10 text-center">
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.min(4, Number((z + 0.25).toFixed(2))))}
+                    aria-label="Acercar foto"
+                    className="h-8 w-8 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 inline-flex items-center justify-center cursor-pointer"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => setLightboxOpen(false)}
@@ -256,14 +293,26 @@ export function PrizeGallery({
             onClick={(e) => e.stopPropagation()}
             className="relative flex-1 overflow-hidden flex items-center justify-center p-2 sm:p-6"
           >
-            <ZoomableReceiptViewer
-              src={activeSrc}
-              alt={`${title} · foto ${safeIdx + 1}`}
-              zoom={zoom}
-              rotation={0}
-              onZoomChange={setZoom}
-              imgClassName="max-w-full max-h-[72vh] object-contain rounded-xl select-none"
-            />
+            {activeIsVideo ? (
+              <video
+                key={`${activeSrc}-modal`}
+                src={activeSrc}
+                controls
+                autoPlay
+                playsInline
+                preload="metadata"
+                className="max-w-full max-h-[75dvh] rounded-xl bg-black shadow-2xl"
+              />
+            ) : (
+              <ZoomableReceiptViewer
+                src={activeSrc}
+                alt={`${title} · foto ${safeIdx + 1}`}
+                zoom={zoom}
+                rotation={0}
+                onZoomChange={setZoom}
+                imgClassName="max-w-full max-h-[72vh] object-contain rounded-xl select-none"
+              />
+            )}
 
             {images.length > 1 && (
               <>
@@ -307,11 +356,17 @@ export function PrizeGallery({
                       : 'border-white/10 opacity-50 hover:opacity-100'
                   }`}
                 >
-                  <img
-                    src={src}
-                    alt={`${title} vista ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
+                  {isVideoUrl(src) ? (
+                    <span className="w-full h-full bg-[#07090E] flex items-center justify-center text-[#FF8A5C]">
+                      <Play className="w-4 h-4 fill-current" />
+                    </span>
+                  ) : (
+                    <img
+                      src={src}
+                      alt={`${title} vista ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  )}
                 </button>
               ))}
             </div>

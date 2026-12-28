@@ -189,15 +189,15 @@ export function DigitalStickerModal({
       aria-modal="true"
       aria-label={`Sticker Digital #${spec.ticketNumber}`}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className={`w-full ${focusMode ? 'max-w-2xl' : 'max-w-4xl'
-          } rounded-3xl bg-[#0C1018] border border-white/15 overflow-hidden shadow-2xl my-auto transition-all`}
+          } rounded-2xl sm:rounded-3xl bg-[#0C1018] border border-white/15 overflow-hidden shadow-2xl my-auto max-h-[94dvh] flex flex-col transition-all`}
       >
         {/* Cabecera */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-[#0E131D] border-b border-white/10">
+        <div className="shrink-0 flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 bg-[#0E131D] border-b border-white/10">
           <div className="min-w-0 flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[#FF7A45] shrink-0" />
             <div className="min-w-0">
@@ -219,12 +219,12 @@ export function DigitalStickerModal({
               {focusMode ? (
                 <>
                   <Minimize2 className="w-3.5 h-3.5 text-[#FF7A45]" />
-                  <span>Ver Ficha</span>
+                  <span className="hidden sm:inline">Ver Ficha</span>
                 </>
               ) : (
                 <>
                   <Maximize2 className="w-3.5 h-3.5 text-[#FF7A45]" />
-                  <span>Solo Carta</span>
+                  <span className="hidden sm:inline">Solo Carta</span>
                 </>
               )}
             </button>
@@ -241,9 +241,9 @@ export function DigitalStickerModal({
 
         {/* Vista previa + Navegación */}
         <div
-          className={`p-4 sm:p-6 bg-[#07090E] ${focusMode
-            ? 'flex flex-col items-center justify-center gap-4 py-6 sm:py-8'
-            : 'grid md:grid-cols-12 gap-6 items-center'
+          className={`flex-1 min-h-0 overflow-y-auto p-4 sm:p-6 bg-[#07090E] ${focusMode
+            ? 'flex flex-col items-center justify-start sm:justify-center gap-4 py-5 sm:py-8'
+            : 'grid md:grid-cols-12 gap-5 sm:gap-6 items-start md:items-center'
             }`}
         >
           <div

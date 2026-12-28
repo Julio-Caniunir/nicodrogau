@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type mysql from 'mysql2/promise';
 import { hashPassword, sanitizeUser } from '@/lib/auth';
+import { normalizeUserRole } from '@/lib/roles';
 import {
   computeProvablyFairIndex,
   formatTicketNumber,
@@ -17,6 +18,7 @@ import { getMysqlPool, isMysqlConfigured } from '@/lib/mysql';
 import type {
   BankAccountRecord,
   DrawMethod,
+  NewsletterSubscriberRecord,
   OrderRecord,
   OrderStatus,
   OrderWithDetails,
@@ -27,6 +29,7 @@ import type {
   RaffleReminderRecord,
   RaffleSelectionMode,
   RaffleStatus,
+  UserRole,
   SafeUser,
   TicketRecord,
   UserRecord,
@@ -52,7 +55,8 @@ function mapUserRow(r: mysql.RowDataPacket): UserRecord {
     phone: String(r.phone),
     rut: r.rut ? String(r.rut) : null,
     passwordHash: String(r.password_hash),
-    role: r.role === 'ADMIN' ? 'ADMIN' : 'USER',
+    role: normalizeUserRole(String(r.role)),
+    emailVerifiedAt: toIsoOrNull(r.email_verified_at),
     createdAt: toIso(r.created_at),
   };
 }
@@ -97,6 +101,7 @@ function mapRaffleRow(r: mysql.RowDataPacket): RaffleRecord {
     selectionMode: r.selection_mode as RaffleSelectionMode,
     reservationMinutes: Number(r.reservation_minutes),
     status: r.status as RaffleStatus,
+    startsAt: toIsoOrNull(r.starts_at),
     drawDate: toIso(r.draw_date),
     bankAccountId: r.bank_account_id ? String(r.bank_account_id) : null,
     drawMethod: r.draw_method as DrawMethod,
@@ -381,9 +386,11 @@ export async function createUser(input: {
   phone: string;
   rut?: string | null;
   password: string;
+  emailVerified?: boolean;
 }): Promise<SafeUser> {
   const email = input.email.trim().toLowerCase();
   const passwordHash = await hashPassword(input.password);
+  const nowIso = new Date().toISOString();
   const newUser: UserRecord = {
     id: crypto.randomUUID(),
     name: input.name.trim(),
@@ -392,7 +399,8 @@ export async function createUser(input: {
     rut: input.rut?.trim() || null,
     passwordHash,
     role: 'USER',
-    createdAt: new Date().toISOString(),
+    emailVerifiedAt: input.emailVerified ? nowIso : null,
+    createdAt: nowIso,
   };
 
   if (!isMysqlConfigured()) {
@@ -412,8 +420,8 @@ export async function createUser(input: {
     throw new Error('Ya existe una cuenta registrada con ese correo.');
   }
   await pool.execute(
-    `INSERT INTO users (id, name, email, phone, rut, password_hash, role, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO users (id, name, email, phone, rut, password_hash, role, email_verified_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       newUser.id,
       newUser.name,
@@ -422,10 +430,32 @@ export async function createUser(input: {
       newUser.rut,
       newUser.passwordHash,
       newUser.role,
+      newUser.emailVerifiedAt ? new Date(newUser.emailVerifiedAt) : null,
       new Date(newUser.createdAt),
     ]
   );
   return sanitizeUser(newUser);
+}
+
+export async function markUserEmailVerified(userId: string): Promise<SafeUser | null> {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  if (!isMysqlConfigured()) {
+    return withLocalDbWrite((state) => {
+      const target = state.users.find((u) => u.id === userId);
+      if (!target) return null;
+      if (!target.emailVerifiedAt) target.emailVerifiedAt = nowIso;
+      return sanitizeUser(target);
+    });
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  await pool.execute(
+    'UPDATE users SET email_verified_at = COALESCE(email_verified_at, ?) WHERE id = ?',
+    [now, userId]
+  );
+  const updated = await getUserById(userId);
+  return updated ? sanitizeUser(updated) : null;
 }
 
 export async function listBankAccounts(): Promise<BankAccountRecord[]> {
@@ -484,12 +514,37 @@ export async function createBankAccount(input: {
   return account;
 }
 
+export async function activateScheduledRaffles(): Promise<number> {
+  const now = new Date();
+  const nowMs = now.getTime();
+  if (!isMysqlConfigured()) {
+    return withLocalDbWrite((state) => {
+      let count = 0;
+      for (const r of state.raffles) {
+        if (r.status === 'DRAFT' && r.startsAt && new Date(r.startsAt).getTime() <= nowMs) {
+          r.status = 'ACTIVE';
+          r.startsAt = null;
+          count += 1;
+        }
+      }
+      return count;
+    });
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [res] = await pool.execute<mysql.ResultSetHeader>(
+    "UPDATE raffles SET status = 'ACTIVE', starts_at = NULL WHERE status = 'DRAFT' AND starts_at IS NOT NULL AND starts_at <= ?",
+    [now]
+  );
+  return res.affectedRows || 0;
+}
+
 export async function listRaffles(includeNonPublic = false): Promise<RafflePublicSummary[]> {
-  await releaseExpiredOrders();
+  await Promise.all([releaseExpiredOrders(), activateScheduledRaffles()]);
   if (!isMysqlConfigured()) {
     return withLocalDbRead((state) => {
       const list = state.raffles
-        .filter((r) => includeNonPublic || r.status !== 'DRAFT')
+        .filter((r) => includeNonPublic || (r.status !== 'DRAFT' && r.status !== 'PAUSED'))
         .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || b.createdAt.localeCompare(a.createdAt));
       return list.map((r) =>
         buildPublicSummary(r, state.packs, state.bankAccounts, state.tickets, state.users)
@@ -502,7 +557,7 @@ export async function listRaffles(includeNonPublic = false): Promise<RafflePubli
   const [raffleRows] = await pool.query<mysql.RowDataPacket[]>(
     includeNonPublic
       ? 'SELECT * FROM raffles ORDER BY is_featured DESC, created_at DESC'
-      : "SELECT * FROM raffles WHERE status != 'DRAFT' ORDER BY is_featured DESC, created_at DESC"
+      : "SELECT * FROM raffles WHERE status NOT IN ('DRAFT', 'PAUSED') ORDER BY is_featured DESC, created_at DESC"
   );
   if (raffleRows.length === 0) return [];
   const [packRows] = await pool.query<mysql.RowDataPacket[]>('SELECT * FROM raffle_packs');
@@ -626,6 +681,7 @@ export async function createRaffle(input: {
   selectionMode: RaffleSelectionMode;
   reservationMinutes: number;
   status: RaffleStatus;
+  startsAt?: string | null;
   drawDate: string;
   bankAccountId: string | null;
   drawMethod: DrawMethod;
@@ -650,6 +706,14 @@ export async function createRaffle(input: {
   const mainImg =
     input.prizeImageUrl?.trim() || cleanGallery[0] || '/images/brand/logo-nicodograu.webp';
 
+  const parsedStartsAt = input.startsAt ? new Date(input.startsAt) : null;
+  const isFutureStart =
+    parsedStartsAt !== null &&
+    Number.isFinite(parsedStartsAt.getTime()) &&
+    parsedStartsAt.getTime() > Date.now();
+  const effectiveStatus: RaffleStatus = isFutureStart ? 'DRAFT' : input.status;
+  const effectiveStartsAt = isFutureStart ? parsedStartsAt!.toISOString() : null;
+
   const newRaffle: RaffleRecord = {
     id: raffleId,
     slug: uniqueSlug,
@@ -663,7 +727,8 @@ export async function createRaffle(input: {
     numberPadding: padding,
     selectionMode: input.selectionMode,
     reservationMinutes: Math.max(5, Number(input.reservationMinutes || 30)),
-    status: input.status,
+    status: effectiveStatus,
+    startsAt: effectiveStartsAt,
     drawDate: new Date(input.drawDate).toISOString(),
     bankAccountId: input.bankAccountId,
     drawMethod: input.drawMethod,
@@ -715,8 +780,8 @@ export async function createRaffle(input: {
       await conn.execute('UPDATE raffles SET is_featured = 0');
     }
     await conn.execute(
-      `INSERT INTO raffles (id, slug, title, subtitle, description, prize_image_url, gallery_images, ticket_price, total_tickets, number_padding, selection_mode, reservation_minutes, status, draw_date, bank_account_id, draw_method, commit_hash, server_seed, is_featured, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO raffles (id, slug, title, subtitle, description, prize_image_url, gallery_images, ticket_price, total_tickets, number_padding, selection_mode, reservation_minutes, status, starts_at, draw_date, bank_account_id, draw_method, commit_hash, server_seed, is_featured, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         newRaffle.id,
         newRaffle.slug,
@@ -731,6 +796,7 @@ export async function createRaffle(input: {
         newRaffle.selectionMode,
         newRaffle.reservationMinutes,
         newRaffle.status,
+        newRaffle.startsAt ? new Date(newRaffle.startsAt) : null,
         new Date(newRaffle.drawDate),
         newRaffle.bankAccountId,
         newRaffle.drawMethod,
@@ -771,6 +837,7 @@ export async function updateRaffle(
     selectionMode: RaffleSelectionMode;
     reservationMinutes: number;
     status: RaffleStatus;
+    startsAt: string | null;
     drawDate: string;
     bankAccountId: string | null;
     drawMethod: DrawMethod;
@@ -799,6 +866,11 @@ export async function updateRaffle(
           ? { reservationMinutes: Number(patch.reservationMinutes) }
           : {}),
         ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.startsAt !== undefined
+          ? {
+              startsAt: patch.startsAt ? new Date(patch.startsAt).toISOString() : null,
+            }
+          : {}),
         ...(patch.drawDate !== undefined
           ? { drawDate: new Date(patch.drawDate).toISOString() }
           : {}),
@@ -864,6 +936,10 @@ export async function updateRaffle(
     if (patch.status !== undefined) {
       fields.push('status = ?');
       values.push(patch.status);
+    }
+    if (patch.startsAt !== undefined) {
+      fields.push('starts_at = ?');
+      values.push(patch.startsAt ? new Date(patch.startsAt) : null);
     }
     if (patch.drawDate !== undefined) {
       fields.push('draw_date = ?');
@@ -2134,6 +2210,429 @@ export async function markRaffleRemindersNotified(ids: string[]): Promise<void> 
   const placeholders = ids.map(() => '?').join(',');
   await pool.execute(
     `UPDATE raffle_reminders SET notified_at = ? WHERE id IN (${placeholders})`,
+    [new Date(), ...ids]
+  );
+}
+
+export async function listPendingStartingReminders(
+  raffleId: string
+): Promise<RaffleReminderRecord[]> {
+  if (!isMysqlConfigured()) {
+    return withLocalDbRead((state) =>
+      (state.reminders || []).filter(
+        (r) => r.raffleId === raffleId && !r.startingNotifiedAt && !r.notifiedAt
+      )
+    );
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    'SELECT * FROM raffle_reminders WHERE raffle_id = ? AND starting_notified_at IS NULL AND notified_at IS NULL ORDER BY created_at ASC',
+    [raffleId]
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    raffleId: String(r.raffle_id),
+    email: String(r.email),
+    name: r.name ? String(r.name) : null,
+    startingNotifiedAt: toIsoOrNull(r.starting_notified_at),
+    notifiedAt: toIsoOrNull(r.notified_at),
+    createdAt: toIso(r.created_at),
+  }));
+}
+
+export async function markRaffleRemindersStartingNotified(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const now = new Date();
+  const nowIso = now.toISOString();
+  if (!isMysqlConfigured()) {
+    await withLocalDbWrite((state) => {
+      const set = new Set(ids);
+      for (const r of state.reminders || []) {
+        if (set.has(r.id)) r.startingNotifiedAt = nowIso;
+      }
+    });
+    return;
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const placeholders = ids.map(() => '?').join(',');
+  await pool.execute(
+    `UPDATE raffle_reminders SET starting_notified_at = ? WHERE id IN (${placeholders})`,
     [now, ...ids]
   );
+}
+
+// --- Suscriptores globales para avisos de nuevas rifas ---
+
+export async function addNewsletterSubscriber(input: {
+  email: string;
+  name?: string | null;
+}): Promise<{ subscriber: NewsletterSubscriberRecord; alreadySubscribed: boolean }> {
+  const email = input.email.trim().toLowerCase();
+  const name = input.name?.trim().slice(0, 120) || null;
+  const now = new Date();
+  const nowIso = now.toISOString();
+
+  if (!isMysqlConfigured()) {
+    return withLocalDbWrite((state) => {
+      if (!state.newsletter) state.newsletter = [];
+      const existing = state.newsletter.find((s) => s.email === email);
+      if (existing) {
+        if (existing.isActive) {
+          return { subscriber: existing, alreadySubscribed: true };
+        }
+        existing.isActive = true;
+        if (name) existing.name = name;
+        return { subscriber: existing, alreadySubscribed: false };
+      }
+      const created: NewsletterSubscriberRecord = {
+        id: crypto.randomUUID(),
+        email,
+        name,
+        isActive: true,
+        unsubscribeToken: crypto.randomBytes(24).toString('hex'),
+        createdAt: nowIso,
+      };
+      state.newsletter.push(created);
+      return { subscriber: created, alreadySubscribed: false };
+    });
+  }
+
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [existingRows] = await pool.query<mysql.RowDataPacket[]>(
+    'SELECT * FROM newsletter_subscribers WHERE email = ? LIMIT 1',
+    [email]
+  );
+  if (existingRows[0]) {
+    const row = existingRows[0];
+    const wasActive = Number(row.is_active) === 1;
+    if (!wasActive) {
+      await pool.execute(
+        'UPDATE newsletter_subscribers SET is_active = 1, name = COALESCE(?, name) WHERE id = ?',
+        [name, String(row.id)]
+      );
+    }
+    return {
+      alreadySubscribed: wasActive,
+      subscriber: {
+        id: String(row.id),
+        email: String(row.email),
+        name: name || (row.name ? String(row.name) : null),
+        isActive: true,
+        unsubscribeToken: String(row.unsubscribe_token),
+        createdAt: toIso(row.created_at),
+      },
+    };
+  }
+
+  const created: NewsletterSubscriberRecord = {
+    id: crypto.randomUUID(),
+    email,
+    name,
+    isActive: true,
+    unsubscribeToken: crypto.randomBytes(24).toString('hex'),
+    createdAt: nowIso,
+  };
+  await pool.execute(
+    `INSERT INTO newsletter_subscribers (id, email, name, is_active, unsubscribe_token, created_at)
+     VALUES (?, ?, ?, 1, ?, ?)`,
+    [created.id, created.email, created.name, created.unsubscribeToken, now]
+  );
+  return { subscriber: created, alreadySubscribed: false };
+}
+
+export async function unsubscribeNewsletterByToken(token: string): Promise<boolean> {
+  const clean = token.trim();
+  if (!clean) return false;
+  if (!isMysqlConfigured()) {
+    return withLocalDbWrite((state) => {
+      const sub = (state.newsletter || []).find((s) => s.unsubscribeToken === clean);
+      if (!sub) return false;
+      sub.isActive = false;
+      return true;
+    });
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [res] = await pool.execute<mysql.ResultSetHeader>(
+    'UPDATE newsletter_subscribers SET is_active = 0 WHERE unsubscribe_token = ?',
+    [clean]
+  );
+  return res.affectedRows > 0;
+}
+
+export async function listActiveNewsletterSubscribers(): Promise<NewsletterSubscriberRecord[]> {
+  if (!isMysqlConfigured()) {
+    return withLocalDbRead((state) => (state.newsletter || []).filter((s) => s.isActive));
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    'SELECT * FROM newsletter_subscribers WHERE is_active = 1 ORDER BY created_at ASC'
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    email: String(r.email),
+    name: r.name ? String(r.name) : null,
+    isActive: Number(r.is_active) === 1,
+    unsubscribeToken: String(r.unsubscribe_token),
+    createdAt: toIso(r.created_at),
+  }));
+}
+
+export async function getNewsletterSubscriberCount(): Promise<number> {
+  if (!isMysqlConfigured()) {
+    return withLocalDbRead((state) => (state.newsletter || []).filter((s) => s.isActive).length);
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    'SELECT COUNT(*) AS cnt FROM newsletter_subscribers WHERE is_active = 1'
+  );
+  return Number(rows[0]?.cnt || 0);
+}
+
+export async function listAllNewsletterSubscribers(): Promise<NewsletterSubscriberRecord[]> {
+  if (!isMysqlConfigured()) {
+    return withLocalDbRead((state) =>
+      [...(state.newsletter || [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    );
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    'SELECT * FROM newsletter_subscribers ORDER BY created_at DESC'
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    email: String(r.email),
+    name: r.name ? String(r.name) : null,
+    isActive: Number(r.is_active) === 1,
+    unsubscribeToken: String(r.unsubscribe_token),
+    createdAt: toIso(r.created_at),
+  }));
+}
+
+export async function setNewsletterSubscriberActive(
+  id: string,
+  isActive: boolean
+): Promise<void> {
+  if (!isMysqlConfigured()) {
+    await withLocalDbWrite((state) => {
+      const sub = (state.newsletter || []).find((s) => s.id === id);
+      if (!sub) throw new Error('Suscriptor no encontrado.');
+      sub.isActive = isActive;
+    });
+    return;
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [res] = await pool.execute<mysql.ResultSetHeader>(
+    'UPDATE newsletter_subscribers SET is_active = ? WHERE id = ?',
+    [isActive ? 1 : 0, id]
+  );
+  if (res.affectedRows === 0) throw new Error('Suscriptor no encontrado.');
+}
+
+export async function deleteNewsletterSubscriberById(id: string): Promise<void> {
+  if (!isMysqlConfigured()) {
+    await withLocalDbWrite((state) => {
+      if (!state.newsletter) return;
+      const idx = state.newsletter.findIndex((s) => s.id === id);
+      if (idx === -1) throw new Error('Suscriptor no encontrado.');
+      state.newsletter.splice(idx, 1);
+    });
+    return;
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [res] = await pool.execute<mysql.ResultSetHeader>(
+    'DELETE FROM newsletter_subscribers WHERE id = ?',
+    [id]
+  );
+  if (res.affectedRows === 0) throw new Error('Suscriptor no encontrado.');
+}
+
+// --- Gestión de usuarios y roles (exclusivo SUPERADMIN) ---
+
+export async function createManagedUser(input: {
+  name: string;
+  email: string;
+  phone: string;
+  rut?: string | null;
+  password: string;
+  role: UserRole;
+}): Promise<SafeUser> {
+  const email = input.email.trim().toLowerCase();
+  const safeRole: UserRole = input.role === 'ADMIN' ? 'ADMIN' : 'USER';
+  const passwordHash = await hashPassword(input.password);
+  const nowIso = new Date().toISOString();
+  const newUser: UserRecord = {
+    id: crypto.randomUUID(),
+    name: input.name.trim(),
+    email,
+    phone: input.phone.trim(),
+    rut: input.rut?.trim() || null,
+    passwordHash,
+    role: safeRole,
+    emailVerifiedAt: nowIso,
+    createdAt: nowIso,
+  };
+
+  if (!isMysqlConfigured()) {
+    return withLocalDbWrite((state) => {
+      if (state.users.some((u) => u.email.toLowerCase() === email)) {
+        throw new Error('Ya existe una cuenta registrada con ese correo.');
+      }
+      state.users.push(newUser);
+      return sanitizeUser(newUser);
+    });
+  }
+
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const existing = await getUserByEmail(email);
+  if (existing) {
+    throw new Error('Ya existe una cuenta registrada con ese correo.');
+  }
+  await pool.execute(
+    `INSERT INTO users (id, name, email, phone, rut, password_hash, role, email_verified_at, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      newUser.id,
+      newUser.name,
+      newUser.email,
+      newUser.phone,
+      newUser.rut,
+      newUser.passwordHash,
+      newUser.role,
+      new Date(nowIso),
+      new Date(newUser.createdAt),
+    ]
+  );
+  return sanitizeUser(newUser);
+}
+
+export async function updateUserRole(userId: string, nextRole: 'USER' | 'ADMIN'): Promise<SafeUser> {
+  if (!isMysqlConfigured()) {
+    return withLocalDbWrite((state) => {
+      const target = state.users.find((u) => u.id === userId);
+      if (!target) throw new Error('Usuario no encontrado.');
+      if (target.role === 'SUPERADMIN') {
+        throw new Error('No se puede cambiar el rol de un SUPERADMIN.');
+      }
+      target.role = nextRole;
+      return sanitizeUser(target);
+    });
+  }
+
+  await ensureMysqlSeeded();
+  const target = await getUserById(userId);
+  if (!target) throw new Error('Usuario no encontrado.');
+  if (target.role === 'SUPERADMIN') {
+    throw new Error('No se puede cambiar el rol de un SUPERADMIN.');
+  }
+  const pool = getMysqlPool();
+  await pool.execute('UPDATE users SET role = ? WHERE id = ?', [nextRole, userId]);
+  return sanitizeUser({ ...target, role: nextRole });
+}
+
+export async function updateUserPassword(userId: string, newPassword: string): Promise<void> {
+  const passwordHash = await hashPassword(newPassword);
+  if (!isMysqlConfigured()) {
+    await withLocalDbWrite((state) => {
+      const target = state.users.find((u) => u.id === userId);
+      if (!target) throw new Error('Usuario no encontrado.');
+      target.passwordHash = passwordHash;
+    });
+    return;
+  }
+
+  await ensureMysqlSeeded();
+  const target = await getUserById(userId);
+  if (!target) throw new Error('Usuario no encontrado.');
+  const pool = getMysqlPool();
+  await pool.execute('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, userId]);
+}
+
+export async function deleteRaffleById(raffleId: string): Promise<{ deletedTitle: string }> {
+  if (!isMysqlConfigured()) {
+    return withLocalDbWrite((state) => {
+      const idx = state.raffles.findIndex((r) => r.id === raffleId);
+      if (idx === -1) throw new Error('Rifa no encontrada.');
+      const deletedTitle = state.raffles[idx].title;
+      state.raffles.splice(idx, 1);
+      state.packs = state.packs.filter((p) => p.raffleId !== raffleId);
+      state.orders = state.orders.filter((o) => o.raffleId !== raffleId);
+      state.tickets = state.tickets.filter((t) => t.raffleId !== raffleId);
+      if (state.reminders) {
+        state.reminders = state.reminders.filter((r) => r.raffleId !== raffleId);
+      }
+      return { deletedTitle };
+    });
+  }
+
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    'SELECT title FROM raffles WHERE id = ? LIMIT 1',
+    [raffleId]
+  );
+  if (!rows[0]) throw new Error('Rifa no encontrada.');
+  const deletedTitle = String(rows[0].title);
+  await pool.execute('DELETE FROM raffles WHERE id = ?', [raffleId]);
+  return { deletedTitle };
+}
+
+export async function deleteUserById(userId: string): Promise<{ deletedEmail: string }> {
+  if (!isMysqlConfigured()) {
+    return withLocalDbWrite((state) => {
+      const idx = state.users.findIndex((u) => u.id === userId);
+      if (idx === -1) throw new Error('Usuario no encontrado.');
+      const target = state.users[idx];
+      if (target.role === 'SUPERADMIN') {
+        throw new Error('No se puede eliminar una cuenta SUPERADMIN.');
+      }
+      const deletedEmail = target.email;
+      state.users.splice(idx, 1);
+      state.orders = state.orders.filter((o) => o.userId !== userId);
+      state.tickets = state.tickets.filter((t) => t.userId !== userId);
+      for (const r of state.raffles) {
+        if (r.winnerUserId === userId) r.winnerUserId = null;
+      }
+      return { deletedEmail };
+    });
+  }
+
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query<mysql.RowDataPacket[]>(
+      'SELECT email, role FROM users WHERE id = ? FOR UPDATE',
+      [userId]
+    );
+    if (!rows[0]) throw new Error('Usuario no encontrado.');
+    if (String(rows[0].role) === 'SUPERADMIN') {
+      throw new Error('No se puede eliminar una cuenta SUPERADMIN.');
+    }
+    const deletedEmail = String(rows[0].email);
+    await conn.execute('UPDATE orders SET confirmed_by_id = NULL WHERE confirmed_by_id = ?', [
+      userId,
+    ]);
+    await conn.execute('UPDATE raffles SET winner_user_id = NULL WHERE winner_user_id = ?', [
+      userId,
+    ]);
+    await conn.execute('DELETE FROM users WHERE id = ?', [userId]);
+    await conn.commit();
+    return { deletedEmail };
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
 }

@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
 import {
   getRaffleById,
   listPendingRaffleReminders,
+  listPendingStartingReminders,
   markRaffleRemindersNotified,
+  markRaffleRemindersStartingNotified,
 } from '@/lib/db';
 import { formatDateCL } from '@/lib/format';
 import { getLegalConfig } from '@/lib/legal';
@@ -15,7 +18,7 @@ export async function POST(
 ) {
   try {
     const session = await getSessionPayload();
-    if (!session || session.role !== 'ADMIN') {
+    if (!session || !isAdminRole(session.role)) {
       return NextResponse.json(
         { error: 'Solo el administrador puede enviar avisos.' },
         { status: 403 }
@@ -28,7 +31,11 @@ export async function POST(
       return NextResponse.json({ error: 'Rifa no encontrada.' }, { status: 404 });
     }
 
-    const pending = await listPendingRaffleReminders(id);
+    const kind = raffle.status === 'DRAWN' && raffle.winnerNumber ? 'drawn' : 'starting';
+    const pending =
+      kind === 'drawn'
+        ? await listPendingRaffleReminders(id)
+        : await listPendingStartingReminders(id);
     if (pending.length === 0) {
       return NextResponse.json({
         ok: true,
@@ -49,7 +56,6 @@ export async function POST(
     }
 
     const { siteUrl } = getLegalConfig();
-    const kind = raffle.status === 'DRAWN' && raffle.winnerNumber ? 'drawn' : 'starting';
     const sentIds: string[] = [];
     let failedCount = 0;
 
@@ -76,7 +82,11 @@ export async function POST(
     }
 
     if (sentIds.length > 0) {
-      await markRaffleRemindersNotified(sentIds);
+      if (kind === 'drawn') {
+        await markRaffleRemindersNotified(sentIds);
+      } else {
+        await markRaffleRemindersStartingNotified(sentIds);
+      }
     }
 
     return NextResponse.json({

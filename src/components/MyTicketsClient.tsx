@@ -200,24 +200,28 @@ export function MyTicketsClient({
           </p>
         </div>
 
-        <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 w-full sm:w-auto">
           <div className="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-center">
             <p className="font-mono-num text-base font-bold text-emerald-300 leading-tight">
               {confirmedStickers.length}
             </p>
-            <p className="text-[10px] uppercase tracking-wider text-emerald-300/80">Confirmados</p>
+            <p className="text-[10px] uppercase tracking-wider text-emerald-300/80 whitespace-nowrap">
+              Confirmados
+            </p>
           </div>
           <div className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-center">
             <p className="font-mono-num text-base font-bold text-amber-300 leading-tight">
               {totalPendingNumbers}
             </p>
-            <p className="text-[10px] uppercase tracking-wider text-amber-300/80">Por confirmar</p>
+            <p className="text-[10px] uppercase tracking-wider text-amber-300/80 whitespace-nowrap">
+              Por confirmar
+            </p>
           </div>
           <Link
             href="/#sorteos"
-            className="min-h-[44px] px-3 sm:px-4 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 studio-glow transition-all whitespace-nowrap"
+            className="col-span-2 sm:col-span-1 min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 studio-glow transition-all whitespace-nowrap"
           >
-            Sorteos
+            Ver Sorteos
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -369,36 +373,36 @@ export function MyTicketsClient({
               <button
                 type="button"
                 onClick={() => setTab('NUMBERS')}
-                className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-initial px-2 sm:px-4 py-2 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   tab === 'NUMBERS'
                     ? 'bg-[#FF5A1F] text-white'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Mis Números ({confirmedStickers.length})
+                Números ({confirmedStickers.length})
               </button>
               <button
                 type="button"
                 onClick={() => setTab('ORDERS')}
-                className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                className={`flex-1 sm:flex-initial px-2 sm:px-4 py-2 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   tab === 'ORDERS'
                     ? 'bg-[#FF5A1F] text-white'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Mis Compras ({orders.length})
+                Compras ({orders.length})
               </button>
               {showVerifyTab && (
                 <button
                   type="button"
                   onClick={() => setTab('VERIFY')}
-                  className={`flex-1 sm:flex-initial px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                  className={`flex-1 sm:flex-initial px-2 sm:px-4 py-2 rounded-lg text-[11px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center gap-1 ${
                     tab === 'VERIFY'
                       ? 'bg-[#FF5A1F] text-white'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  <Search className="w-3.5 h-3.5" />
+                  <Search className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                   Verificar
                 </button>
               )}

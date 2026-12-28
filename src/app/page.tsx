@@ -12,6 +12,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { Countdown } from '@/components/Countdown';
+import { NewsletterSignupCard } from '@/components/NewsletterSignupCard';
 import { PrizeGallery } from '@/components/PrizeGallery';
 import { RaffleCard } from '@/components/RaffleCard';
 import { RaffleReminderButton } from '@/components/RaffleReminderButton';
@@ -55,7 +56,7 @@ export default async function HomePage() {
         name: '¿Cuánto tiempo tengo para transferir después de reservar?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Cada rifa indica su plazo de reserva (por defecto 30 minutos). Si vence el reloj sin subir comprobante, los números se liberan automáticamente.',
+          text: 'Cada rifa indica su plazo de reserva (por defecto 15 minutos). Si vence el reloj sin subir comprobante, los números se liberan automáticamente.',
         },
       },
       {
@@ -140,18 +141,26 @@ export default async function HomePage() {
                 </Link>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 pt-2">
-                <div className="rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2.5">
+              <div className="grid grid-cols-3 gap-2 sm:gap-2.5 pt-2">
+                <div className="rounded-xl bg-white/[0.03] border border-white/10 px-2.5 sm:px-3 py-2 sm:py-2.5">
                   <p className="font-mono-num text-xs sm:text-sm font-bold text-white">3 Bancos</p>
-                  <p className="text-[11px] text-slate-400">Transferencia directa</p>
+                  <p className="text-[10px] sm:text-[11px] leading-tight text-slate-400 mt-0.5">
+                    Transferencia
+                  </p>
                 </div>
-                <div className="rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2.5">
-                  <p className="font-mono-num text-xs sm:text-sm font-bold text-white">100% Online</p>
-                  <p className="text-[11px] text-slate-400">Reserva inmediata</p>
+                <div className="rounded-xl bg-white/[0.03] border border-white/10 px-2.5 sm:px-3 py-2 sm:py-2.5">
+                  <p className="font-mono-num text-xs sm:text-sm font-bold text-white">Online</p>
+                  <p className="text-[10px] sm:text-[11px] leading-tight text-slate-400 mt-0.5">
+                    Reserva al instante
+                  </p>
                 </div>
-                <div className="rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2.5">
-                  <p className="font-mono-num text-xs sm:text-sm font-bold text-emerald-300">Auditable</p>
-                  <p className="text-[11px] text-slate-400">Sobre sellado</p>
+                <div className="rounded-xl bg-white/[0.03] border border-white/10 px-2.5 sm:px-3 py-2 sm:py-2.5">
+                  <p className="font-mono-num text-xs sm:text-sm font-bold text-emerald-300">
+                    Auditable
+                  </p>
+                  <p className="text-[10px] sm:text-[11px] leading-tight text-slate-400 mt-0.5">
+                    Sobre sellado
+                  </p>
                 </div>
               </div>
             </div>
@@ -361,11 +370,7 @@ export default async function HomePage() {
               <RaffleCard key={r.id} raffle={r} />
             ))}
           </div>
-        ) : (
-          <div className="rounded-2xl bg-[#0D1118] border border-white/10 p-8 text-center text-sm text-slate-400">
-            No hay sorteos abiertos en este momento. Vuelve pronto o revisa el verificador.
-          </div>
-        )}
+        ) : null}
 
         {closedRaffles.length > 0 && (
           <div className="pt-8 space-y-4">
@@ -394,6 +399,10 @@ export default async function HomePage() {
             </div>
           </div>
         )}
+
+        <div className="pt-4">
+          <NewsletterSignupCard />
+        </div>
       </section>
 
       {/* BLOQUE EDITORIAL 1: SESION EN ESTUDIO (IMAGEN GRANDE 7/5) */}
@@ -455,8 +464,11 @@ export default async function HomePage() {
 
           <div className="mt-8 grid md:grid-cols-3 gap-6">
             <div className="rounded-2xl bg-[#080A10]/90 border border-white/10 p-5 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FF5A1F]/15 border border-[#FF5A1F]/40 flex items-center justify-center text-[#FF7A45] font-mono-num font-bold">
-                01
+              <div className="flex items-center justify-between">
+                <span className="w-10 h-10 rounded-xl bg-[#FF5A1F]/15 border border-[#FF5A1F]/40 flex items-center justify-center text-[#FF7A45] font-mono-num font-bold text-sm">
+                  01
+                </span>
+                <Search className="w-4 h-4 text-slate-500" />
               </div>
               <h3 className="font-display text-lg font-bold text-white">Reserva tus números</h3>
               <p className="text-sm text-slate-400">
@@ -465,8 +477,11 @@ export default async function HomePage() {
             </div>
 
             <div className="rounded-2xl bg-[#080A10]/90 border border-white/10 p-5 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FF5A1F]/15 border border-[#FF5A1F]/40 flex items-center justify-center text-[#FF7A45]">
-                <Upload className="w-5 h-5" />
+              <div className="flex items-center justify-between">
+                <span className="w-10 h-10 rounded-xl bg-[#FF5A1F]/15 border border-[#FF5A1F]/40 flex items-center justify-center text-[#FF7A45] font-mono-num font-bold text-sm">
+                  02
+                </span>
+                <Upload className="w-4 h-4 text-slate-500" />
               </div>
               <h3 className="font-display text-lg font-bold text-white">
                 Transfiere y sube comprobante
@@ -478,8 +493,11 @@ export default async function HomePage() {
             </div>
 
             <div className="rounded-2xl bg-[#080A10]/90 border border-white/10 p-5 space-y-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-400">
-                <BadgeCheck className="w-5 h-5" />
+              <div className="flex items-center justify-between">
+                <span className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center text-emerald-400 font-mono-num font-bold text-sm">
+                  03
+                </span>
+                <BadgeCheck className="w-4 h-4 text-emerald-500/70" />
               </div>
               <h3 className="font-display text-lg font-bold text-white">
                 Confirmación y Padrón Oficial
@@ -542,11 +560,11 @@ export default async function HomePage() {
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-r from-[#06070A] via-[#06070A]/75 to-transparent"
+            className="absolute inset-0 bg-gradient-to-r from-[#06070A]/95 via-[#06070A]/80 to-[#06070A]/30"
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#06070A]/90 via-transparent to-transparent"
+            className="absolute inset-0 bg-gradient-to-t from-[#06070A]/95 via-[#06070A]/45 to-transparent"
           />
           <div className="relative z-10 p-6 sm:p-10 max-w-2xl space-y-3">
             <p className="text-xs font-bold uppercase tracking-widest text-[#FF7A45]">
@@ -585,7 +603,7 @@ export default async function HomePage() {
           />
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-[#06070A] via-[#06070A]/85 to-[#06070A]/65"
+            className="absolute inset-0 bg-gradient-to-t from-[#06070A]/95 via-[#06070A]/90 to-[#06070A]/80"
           />
 
           <div className="relative z-10 space-y-4">
@@ -635,7 +653,7 @@ export default async function HomePage() {
                 ¿Cuánto tiempo tengo para transferir después de reservar?
               </h3>
               <p className="mt-1 text-slate-400">
-                Cada rifa indica su plazo (por defecto 30 minutos). Si vence el reloj sin subir comprobante, los números se liberan automáticamente.
+                Cada rifa indica su plazo (por defecto 15 minutos). Si vence el reloj sin subir comprobante, los números se liberan automáticamente.
               </p>
             </div>
             <div>

@@ -1,8 +1,16 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ImagePlus, Loader2, ShieldCheck, Star, Trash2, Upload, X } from 'lucide-react';
+import { Film, ImagePlus, Loader2, Play, ShieldCheck, Star, Trash2, Upload, X } from 'lucide-react';
 import { MaterialDateTimePicker } from '@/components/MaterialDateTimePicker';
+import { optimizeMediaFile } from '@/lib/client-media-compress';
+import {
+  formatFileSize,
+  isVideoFileName,
+  isVideoUrl,
+  MAX_GALLERY_VIDEOS,
+  MAX_MEDIA_BYTES,
+} from '@/lib/media';
 import type {
   BankAccountRecord,
   RafflePublicSummary,
@@ -31,12 +39,15 @@ export function RaffleFormModal({
   const [totalTickets, setTotalTickets] = useState(1000);
   const [selectionMode, setSelectionMode] = useState<RaffleSelectionMode>('BOTH');
   const [reservationMinutes, setReservationMinutes] = useState(15);
+  const [startsAt, setStartsAt] = useState('');
   const [drawDate, setDrawDate] = useState('');
   const [bankAccountId, setBankAccountId] = useState(banks[0]?.id || '');
   const [isFeatured, setIsFeatured] = useState(false);
 
   const [uploadingMain, setUploadingMain] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,6 +69,9 @@ export function RaffleFormModal({
       setTotalTickets(editingRaffle.totalTickets);
       setSelectionMode(editingRaffle.selectionMode);
       setReservationMinutes(editingRaffle.reservationMinutes);
+      setStartsAt(
+        editingRaffle.startsAt ? new Date(editingRaffle.startsAt).toISOString().slice(0, 16) : ''
+      );
       setDrawDate(new Date(editingRaffle.drawDate).toISOString().slice(0, 16));
       setBankAccountId(editingRaffle.bankAccountId || banks[0]?.id || '');
       setIsFeatured(editingRaffle.isFeatured);
@@ -71,6 +85,7 @@ export function RaffleFormModal({
       setTotalTickets(1000);
       setSelectionMode('BOTH');
       setReservationMinutes(15);
+      setStartsAt('');
       setDrawDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16));
       setBankAccountId(banks[0]?.id || '');
       setIsFeatured(false);
@@ -81,15 +96,36 @@ export function RaffleFormModal({
 
   async function uploadFiles(files: FileList): Promise<string[]> {
     const formData = new FormData();
-    Array.from(files).forEach((f) => formData.append('files', f));
+    let totalSaved = 0;
+    const processed: File[] = [];
+    for (const rawFile of Array.from(files)) {
+      const { file: optFile, savedBytes } = await optimizeMediaFile(rawFile, (label) =>
+        setUploadStatus(label)
+      );
+      if (optFile.size > MAX_MEDIA_BYTES) {
+        throw new Error(
+          `"${rawFile.name}" sigue pesando ${formatFileSize(optFile.size)} (máx. 15 MB).`
+        );
+      }
+      totalSaved += savedBytes;
+      processed.push(optFile);
+    }
+    setUploadStatus('Subiendo...');
+    processed.forEach((f) => formData.append('files', f));
     const res = await fetch('/api/admin/upload-image', {
       method: 'POST',
       body: formData,
     });
     const data = (await res.json()) as { urls?: string[]; error?: string };
     if (!res.ok || !data.urls) {
-      throw new Error(data.error || 'No se pudieron subir las imágenes.');
+      throw new Error(data.error || 'No se pudieron subir los archivos.');
     }
+    if (totalSaved > 10 * 1024) {
+      setSavedNote(`Optimizado automáticamente: -${formatFileSize(totalSaved)}`);
+    } else {
+      setSavedNote(null);
+    }
+    setUploadStatus(null);
     return data.urls;
   }
 
@@ -97,6 +133,7 @@ export function RaffleFormModal({
     const files = e.target.files;
     if (!files || files.length === 0) return;
     setError(null);
+    setSavedNote(null);
     setUploadingMain(true);
     try {
       const urls = await uploadFiles(files);
@@ -108,6 +145,7 @@ export function RaffleFormModal({
       setError(err instanceof Error ? err.message : 'Error al subir imagen principal.');
     } finally {
       setUploadingMain(false);
+      setUploadStatus(null);
       e.target.value = '';
     }
   }
@@ -116,17 +154,30 @@ export function RaffleFormModal({
     const files = e.target.files;
     if (!files || files.length === 0) return;
     setError(null);
+    setSavedNote(null);
+
+    const fileArr = Array.from(files);
+    const existingVideos = galleryImages.filter(isVideoUrl).length;
+    const incomingVideos = fileArr.filter((f) => isVideoFileName(f.name)).length;
+    if (existingVideos + incomingVideos > MAX_GALLERY_VIDEOS) {
+      setError(`Solo puedes tener hasta ${MAX_GALLERY_VIDEOS} videos por rifa (tienes ${existingVideos}).`);
+      e.target.value = '';
+      return;
+    }
+
     setUploadingGallery(true);
     try {
       const urls = await uploadFiles(files);
       setGalleryImages((prev) => Array.from(new Set([...prev, ...urls])));
-      if (!prizeImageUrl && urls[0]) {
-        setPrizeImageUrl(urls[0]);
+      const firstPhoto = urls.find((u) => !isVideoUrl(u));
+      if (!prizeImageUrl && firstPhoto) {
+        setPrizeImageUrl(firstPhoto);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al subir galería.');
     } finally {
       setUploadingGallery(false);
+      setUploadStatus(null);
       e.target.value = '';
     }
   }
@@ -163,6 +214,7 @@ export function RaffleFormModal({
             ticketPrice,
             selectionMode,
             reservationMinutes,
+            startsAt: startsAt ? new Date(startsAt).toISOString() : null,
             drawDate: new Date(drawDate).toISOString(),
             drawMethod: 'PROVABLY_FAIR',
             bankAccountId: bankAccountId || null,
@@ -238,13 +290,13 @@ export function RaffleFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6 overflow-y-auto"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="max-w-5xl w-full rounded-3xl bg-[#0C1018] border border-white/15 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+        className="max-w-5xl w-full rounded-2xl sm:rounded-3xl bg-[#0C1018] border border-white/15 shadow-2xl overflow-hidden max-h-[94dvh] flex flex-col"
       >
         {/* Cabecera fija */}
         <div className="px-5 sm:px-6 py-4 border-b border-white/10 bg-[#090C12] flex items-center justify-between gap-3 shrink-0">
@@ -307,7 +359,7 @@ export function RaffleFormModal({
               </div>
             </div>
 
-            {/* GALERIA DE IMAGENES */}
+            {/* GALERIA DE IMAGENES Y VIDEOS */}
             <div className="rounded-2xl bg-[#06090F] border border-white/10 p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -315,7 +367,10 @@ export function RaffleFormModal({
                     Galería del Premio ({galleryImages.length})
                   </span>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Sube varias fotos y toca la estrella para fijar la portada.
+                    Fotos JPG/PNG/WEBP o hasta <strong className="text-slate-200">{MAX_GALLERY_VIDEOS} videos MP4/WEBM</strong> (máx. 15 MB c/u · se optimizan solos).{' '}
+                    <span className="text-[#FF8A5C] font-mono-num">
+                      {galleryImages.filter(isVideoUrl).length}/{MAX_GALLERY_VIDEOS} videos
+                    </span>
                   </p>
                 </div>
                 <label className="shrink-0 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer">
@@ -324,38 +379,68 @@ export function RaffleFormModal({
                   ) : (
                     <ImagePlus className="w-3.5 h-3.5 text-[#FF7A45]" />
                   )}
-                  {uploadingGallery ? 'Subiendo...' : 'Añadir'}
+                  {uploadingGallery ? uploadStatus || 'Optimizando...' : 'Añadir'}
                   <input
                     type="file"
                     multiple
-                    accept=".jpg,.jpeg,.png,.webp"
+                    accept=".jpg,.jpeg,.png,.webp,.mp4,.webm"
                     onChange={handleGalleryUpload}
                     className="hidden"
                   />
                 </label>
               </div>
 
+              {savedNote && (
+                <p className="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2">
+                  {savedNote}
+                </p>
+              )}
+
               {galleryImages.length > 0 ? (
                 <div className="grid grid-cols-3 gap-2">
                   {galleryImages.map((url) => {
-                    const isMain = prizeImageUrl === url;
+                    const isVid = isVideoUrl(url);
+                    const isMain = !isVid && prizeImageUrl === url;
                     return (
                       <div
                         key={url}
-                        className={`relative group aspect-[16/10] rounded-xl overflow-hidden border ${
+                        className={`relative group aspect-[16/10] rounded-xl overflow-hidden border bg-[#0A0E16] ${
                           isMain ? 'border-[#FF5A1F] ring-2 ring-[#FF5A1F]/40' : 'border-white/15'
                         }`}
                       >
-                        <img src={url} alt="Foto galería" className="w-full h-full object-cover" />
+                        {isVid ? (
+                          <>
+                            <video
+                              src={url}
+                              muted
+                              playsInline
+                              preload="metadata"
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="pointer-events-none absolute top-1.5 left-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/80 border border-white/15 text-[9px] font-bold text-[#FF8A5C]">
+                              <Film className="w-2.5 h-2.5" />
+                              VIDEO
+                            </span>
+                            <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                              <span className="w-7 h-7 rounded-full bg-black/65 border border-white/25 flex items-center justify-center text-white">
+                                <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                              </span>
+                            </span>
+                          </>
+                        ) : (
+                          <img src={url} alt="Foto galería" className="w-full h-full object-cover" />
+                        )}
                         <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setPrizeImageUrl(url)}
-                            title="Usar como imagen principal"
-                            className="p-1.5 rounded-lg bg-[#FF5A1F] text-white cursor-pointer"
-                          >
-                            <Star className="w-3.5 h-3.5" />
-                          </button>
+                          {!isVid && (
+                            <button
+                              type="button"
+                              onClick={() => setPrizeImageUrl(url)}
+                              title="Usar como imagen principal"
+                              className="p-1.5 rounded-lg bg-[#FF5A1F] text-white cursor-pointer"
+                            >
+                              <Star className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => removeGalleryImage(url)}
@@ -371,7 +456,7 @@ export function RaffleFormModal({
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-500 text-center py-3 rounded-xl border border-dashed border-white/10">
-                  Sin fotos extra por ahora.
+                  Sin fotos ni videos extra por ahora.
                 </p>
               )}
             </div>
@@ -519,6 +604,44 @@ export function RaffleFormModal({
                   </select>
                 </div>
               </div>
+
+              <div className="rounded-xl bg-[#0C1018]/80 border border-white/10 p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-semibold text-white">
+                      Programar apertura automática <span className="text-slate-500 font-normal">(opcional)</span>
+                    </p>
+                    <p className="text-[10px] text-slate-400">
+                      Si eliges una fecha futura, quedará guardada y se activará sola ese día.
+                    </p>
+                  </div>
+                  {startsAt ? (
+                    <button
+                      type="button"
+                      onClick={() => setStartsAt('')}
+                      className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 cursor-pointer"
+                    >
+                      Publicar ahora
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const d = new Date();
+                        d.setDate(d.getDate() + 1);
+                        d.setHours(12, 0, 0, 0);
+                        setStartsAt(d.toISOString().slice(0, 16));
+                      }}
+                      className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-300 cursor-pointer"
+                    >
+                      + Programar fecha
+                    </button>
+                  )}
+                </div>
+                {startsAt && (
+                  <MaterialDateTimePicker value={startsAt} onChange={setStartsAt} />
+                )}
+              </div>
             </div>
 
             {error && (
@@ -546,8 +669,12 @@ export function RaffleFormModal({
             {saving
               ? 'Guardando...'
               : editingRaffle
-                ? 'Guardar Cambios de Rifa'
-                : 'Publicar Nueva Rifa Activa'}
+                ? startsAt && new Date(startsAt).getTime() > Date.now()
+                  ? 'Guardar Rifa Programada'
+                  : 'Guardar Cambios de Rifa'
+                : startsAt && new Date(startsAt).getTime() > Date.now()
+                  ? 'Programar Nueva Rifa'
+                  : 'Publicar Nueva Rifa Activa'}
           </button>
         </div>
       </form>

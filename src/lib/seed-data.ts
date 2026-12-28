@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { generateServerSeed, sha256Hex } from '@/lib/crypto';
 import type {
   BankAccountRecord,
+  NewsletterSubscriberRecord,
   OrderRecord,
   RafflePackRecord,
   RaffleRecord,
@@ -19,6 +20,7 @@ export interface LocalDatabaseState {
   orders: OrderRecord[];
   tickets: TicketRecord[];
   reminders?: RaffleReminderRecord[];
+  newsletter?: NewsletterSubscriberRecord[];
 }
 
 export async function buildInitialSeed(): Promise<LocalDatabaseState> {
@@ -49,7 +51,7 @@ export async function buildInitialSeed(): Promise<LocalDatabaseState> {
     phone: '+56953298592',
     rut: '20.207.790-0',
     passwordHash: adminHash,
-    role: 'ADMIN',
+    role: 'SUPERADMIN',
     createdAt: nowIso,
   };
 

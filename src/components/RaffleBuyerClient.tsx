@@ -14,6 +14,7 @@ import {
   Ticket,
 } from 'lucide-react';
 import { formatCLP } from '@/lib/format';
+import { formatRut, validateChileanRut } from '@/lib/rut';
 import type { RafflePublicSummary, SafeUser } from '@/types/domain';
 
 interface OccupiedItem {
@@ -123,6 +124,11 @@ export function RaffleBuyerClient({
 
     if (mode === 'GRID' && selectedNumbers.length === 0) {
       setError('Selecciona al menos 1 número disponible de la grilla.');
+      return;
+    }
+
+    if (!currentUser && !validateChileanRut(rut)) {
+      setError('Ingresa un RUT chileno válido (ej: 12.345.678-9).');
       return;
     }
 
@@ -474,14 +480,15 @@ export function RaffleBuyerClient({
                 </div>
                 <div>
                   <label htmlFor="buyer-rut" className="block text-xs font-medium text-slate-300 mb-1">
-                    RUT (opcional)
+                    RUT *
                   </label>
                   <input
                     id="buyer-rut"
+                    required
                     value={rut}
-                    onChange={(e) => setRut(e.target.value)}
+                    onChange={(e) => setRut(formatRut(e.target.value))}
                     placeholder="12.345.678-9"
-                    className="w-full h-10 px-3 rounded-xl bg-[#06090F] border border-white/15 text-sm text-white"
+                    className="w-full h-10 px-3 rounded-xl bg-[#06090F] border border-white/15 text-sm font-mono-num text-white"
                   />
                 </div>
               </div>

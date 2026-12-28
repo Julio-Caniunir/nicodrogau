@@ -1,7 +1,12 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionPayload, setSessionCookie } from '@/lib/auth';
-import { createOrderAndReserveTickets, getUserByEmail, getUserById } from '@/lib/db';
+import { getSessionPayload, signEmailVerifyToken } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
+import { createOrderAndReserveTickets, createUser, getUserByEmail, getUserById } from '@/lib/db';
+import { getLegalConfig } from '@/lib/legal';
+import { buildEmailVerificationEmail, isMailConfigured, sendMail } from '@/lib/mailer';
 import { extractClientIp, getOrderLimiter } from '@/lib/rate-limit';
+import { formatRut, validateChileanRut } from '@/lib/rut';
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,7 +14,7 @@ export async function POST(req: NextRequest) {
     const sessionUser = session ? await getUserById(session.sub) : null;
 
     // Rate limit por IP para evitar acaparamiento masivo por bots (admins exentos)
-    if (sessionUser?.role !== 'ADMIN') {
+    if (!isAdminRole(sessionUser?.role)) {
       const ip = extractClientIp(req);
       const rate = getOrderLimiter().consume(ip);
       if (!rate.allowed) {
@@ -56,7 +61,7 @@ export async function POST(req: NextRequest) {
     const buyerName = sessionUser?.name || body.buyer?.name?.trim() || '';
     const buyerEmail = (sessionUser?.email || body.buyer?.email?.trim() || '').toLowerCase();
     const buyerPhone = sessionUser?.phone || body.buyer?.phone?.trim() || '';
-    const buyerRut = sessionUser?.rut || body.buyer?.rut?.trim() || null;
+    const rawBuyerRut = sessionUser?.rut || body.buyer?.rut?.trim() || '';
 
     if (buyerName.length < 2 || !buyerEmail.includes('@') || buyerPhone.length < 6) {
       return NextResponse.json(
@@ -65,12 +70,100 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const existedBefore = sessionUser ? true : Boolean(await getUserByEmail(buyerEmail));
+    if (!sessionUser) {
+      if (!rawBuyerRut || !validateChileanRut(rawBuyerRut)) {
+        return NextResponse.json(
+          { error: 'Ingresa un RUT chileno válido (ej: 12.345.678-9).' },
+          { status: 400 }
+        );
+      }
+
+      const formattedRut = formatRut(rawBuyerRut);
+      const existingByEmail = await getUserByEmail(buyerEmail);
+      if (existingByEmail) {
+        if (!isAdminRole(existingByEmail.role) && !existingByEmail.emailVerifiedAt) {
+          return NextResponse.json(
+            {
+              error:
+                'Tu cuenta aún no está verificada. Confirma el enlace enviado a tu correo antes de reservar números.',
+              code: 'EMAIL_NOT_VERIFIED',
+              requiresVerification: true,
+              email: existingByEmail.email,
+            },
+            { status: 403 }
+          );
+        }
+        return NextResponse.json(
+          {
+            error:
+              'Ya existe una cuenta registrada con ese correo. Inicia sesión para reservar tus números.',
+            code: 'LOGIN_REQUIRED',
+          },
+          { status: 401 }
+        );
+      }
+
+      // Opción B estricta: crear la cuenta sin verificar, enviar correo y bloquear reserva hasta confirmar
+      const tempPass =
+        body.buyer?.password && body.buyer.password.length >= 6
+          ? body.buyer.password
+          : crypto.randomBytes(12).toString('base64url');
+      const newUser = await createUser({
+        name: buyerName,
+        email: buyerEmail,
+        phone: buyerPhone,
+        rut: formattedRut,
+        password: tempPass,
+        emailVerified: false,
+      });
+
+      if (isMailConfigured()) {
+        try {
+          const { siteUrl } = getLegalConfig();
+          const token = await signEmailVerifyToken({ id: newUser.id, email: newUser.email });
+          const verifyUrl = `${siteUrl}/verificar-correo?token=${encodeURIComponent(token)}`;
+          const tpl = buildEmailVerificationEmail({ recipientName: newUser.name, verifyUrl });
+          await sendMail({
+            to: newUser.email,
+            subject: tpl.subject,
+            html: tpl.html,
+            text: tpl.text,
+          });
+        } catch (mailErr) {
+          console.error('[orders] Error enviando verificación:', mailErr);
+        }
+      }
+
+      return NextResponse.json(
+        {
+          error: `Creamos tu cuenta y te enviamos un enlace de confirmación a ${newUser.email}. Confírmalo primero (revisa también Spam) para poder reservar tus números.`,
+          code: 'EMAIL_NOT_VERIFIED',
+          requiresVerification: true,
+          email: newUser.email,
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!isAdminRole(sessionUser.role) && !sessionUser.emailVerifiedAt) {
+      return NextResponse.json(
+        {
+          error:
+            'Debes confirmar tu correo electrónico antes de reservar números. Revisa tu bandeja o Spam.',
+          code: 'EMAIL_NOT_VERIFIED',
+          requiresVerification: true,
+          email: sessionUser.email,
+        },
+        { status: 403 }
+      );
+    }
+
+    const buyerRut = sessionUser.rut || (rawBuyerRut ? formatRut(rawBuyerRut) : null);
 
     const { order, assignedUser } = await createOrderAndReserveTickets({
       raffleId: body.raffleId,
       buyer: {
-        existingUserId: sessionUser?.id || null,
+        existingUserId: sessionUser.id,
         name: buyerName,
         email: buyerEmail,
         phone: buyerPhone,
@@ -82,10 +175,7 @@ export async function POST(req: NextRequest) {
       selectedNumbers: body.selectedNumbers,
     });
 
-    // Solo iniciamos sesion automatica si es un usuario recien creado en este checkout
-    if (!sessionUser && !existedBefore) {
-      await setSessionCookie(assignedUser);
-    }
+    void assignedUser;
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (err) {

@@ -25,7 +25,7 @@ export function WhatsAppSupportButton() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Soporte oficial por WhatsApp"
-      className="fixed bottom-20 lg:bottom-5 right-4 z-40 inline-flex items-center justify-center gap-2 w-12 h-12 sm:w-auto sm:h-auto sm:px-4 sm:py-3 rounded-full bg-[#1FA855] hover:bg-[#25D366] text-white font-bold text-xs shadow-xl shadow-black/45 border border-white/15 transition-all hover:scale-[1.04]"
+      className="fixed bottom-24 lg:bottom-5 right-4 z-40 inline-flex items-center justify-center gap-2 w-12 h-12 sm:w-auto sm:h-auto sm:px-4 sm:py-3 rounded-full bg-[#1FA855] hover:bg-[#25D366] text-white font-bold text-xs shadow-xl shadow-black/45 border border-white/15 transition-all hover:scale-[1.04]"
     >
       <WhatsAppIcon className="w-6 h-6 sm:w-5 sm:h-5 shrink-0" />
       <span className="hidden sm:inline">Soporte WhatsApp</span>

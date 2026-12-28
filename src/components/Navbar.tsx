@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { LogOut, Menu, ShieldCheck, User, X } from 'lucide-react';
 import { useState } from 'react';
+import { isAdminRole } from '@/lib/roles';
 import type { SessionPayload } from '@/lib/auth';
 
 export function Navbar({ session }: { session: SessionPayload | null }) {
@@ -60,7 +61,7 @@ export function Navbar({ session }: { session: SessionPayload | null }) {
               </Link>
             );
           })}
-          {session?.role === 'ADMIN' && (
+          {isAdminRole(session?.role) && (
             <Link
               href="/admin"
               className={`px-3.5 py-2 rounded-lg text-sm font-semibold inline-flex items-center gap-1.5 transition-colors ${
@@ -108,7 +109,8 @@ export function Navbar({ session }: { session: SessionPayload | null }) {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          aria-label="Abrir menú"
+          aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
+          aria-expanded={open}
           className="md:hidden p-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
         >
           {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -127,7 +129,7 @@ export function Navbar({ session }: { session: SessionPayload | null }) {
               {item.label}
             </Link>
           ))}
-          {session?.role === 'ADMIN' && (
+          {isAdminRole(session?.role) && (
             <Link
               href="/admin"
               onClick={() => setOpen(false)}

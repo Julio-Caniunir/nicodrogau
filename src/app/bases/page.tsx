@@ -37,9 +37,9 @@ export default function BasesPage() {
       </div>
 
       <header className="rounded-3xl bg-[#0D1017] border border-white/10 p-6 sm:p-8 space-y-4">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF5A1F]/15 border border-[#FF5A1F]/30 text-xs font-semibold text-[#FF7A45]">
-          <Scale className="w-3.5 h-3.5" />
-          Documento Legal Vigente · República de Chile
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF5A1F]/15 border border-[#FF5A1F]/30 text-[11px] sm:text-xs font-semibold text-[#FF7A45]">
+          <Scale className="w-3.5 h-3.5 shrink-0" />
+          <span>Documento Legal Vigente · República de Chile</span>
         </div>
         <h1 className="font-display text-3xl sm:text-4xl font-bold text-white tracking-tight">
           Términos del Servicio y Bases Generales del Sorteo
@@ -65,9 +65,9 @@ export default function BasesPage() {
 
       <article className="rounded-3xl bg-[#0D1017] border border-white/10 p-6 sm:p-8 space-y-8 text-sm text-slate-300 leading-relaxed">
         <section className="space-y-2.5">
-          <h2 className="font-display text-xl font-bold text-white flex items-center gap-2">
-            <FileText className="w-5 h-5 text-[#FF5A1F]" />
-            I. Aspectos Generales y Aceptación
+          <h2 className="font-display text-lg sm:text-xl font-bold text-white flex items-start gap-2.5">
+            <FileText className="w-5 h-5 text-[#FF5A1F] shrink-0 mt-0.5" />
+            <span>I. Aspectos Generales y Aceptación</span>
           </h2>
           <p>
             El acceso, registro, reserva y compra en <strong>{legal.domain}</strong> se rige por estos
@@ -78,9 +78,9 @@ export default function BasesPage() {
         </section>
 
         <section className="space-y-2.5">
-          <h2 className="font-display text-xl font-bold text-white flex items-center gap-2">
-            <Ticket className="w-5 h-5 text-[#FF5A1F]" />
-            II. Naturaleza del Producto: Sticker Digital Oficial + Ticket Promocional
+          <h2 className="font-display text-lg sm:text-xl font-bold text-white flex items-start gap-2.5">
+            <Ticket className="w-5 h-5 text-[#FF5A1F] shrink-0 mt-0.5" />
+            <span>II. Naturaleza del Producto: Sticker Digital Oficial + Ticket Promocional</span>
           </h2>
           <p>
             Los productos comercializados en este sitio consisten en{' '}
@@ -152,9 +152,9 @@ export default function BasesPage() {
         </section>
 
         <section className="space-y-2.5">
-          <h2 className="font-display text-xl font-bold text-white flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-emerald-400" />
-            V. Sistema de Sorteo Verificable (Sobre Sellado + Padrón Congelado)
+          <h2 className="font-display text-lg sm:text-xl font-bold text-white flex items-start gap-2.5">
+            <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+            <span>V. Sistema de Sorteo Verificable (Sobre Sellado + Padrón Congelado)</span>
           </h2>
           <p>
             Solo participan en el sorteo los números con estado <strong>Confirmado</strong> cuyo pago fue

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
 import { listOrders } from '@/lib/db';
 import type { OrderStatus } from '@/types/domain';
 
 export async function GET(req: NextRequest) {
   const session = await getSessionPayload();
-  if (!session || session.role !== 'ADMIN') {
+  if (!session || !isAdminRole(session.role)) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 403 });
   }
 

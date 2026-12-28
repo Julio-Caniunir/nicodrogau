@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
 import { createBankAccount, listBankAccounts } from '@/lib/db';
 
 export async function GET() {
   const session = await getSessionPayload();
-  if (!session || session.role !== 'ADMIN') {
+  if (!session || !isAdminRole(session.role)) {
     return NextResponse.json({ error: 'No autorizado.' }, { status: 403 });
   }
   const banks = await listBankAccounts();
@@ -14,7 +15,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionPayload();
-    if (!session || session.role !== 'ADMIN') {
+    if (!session || !isAdminRole(session.role)) {
       return NextResponse.json({ error: 'No autorizado.' }, { status: 403 });
     }
     const body = (await req.json()) as {

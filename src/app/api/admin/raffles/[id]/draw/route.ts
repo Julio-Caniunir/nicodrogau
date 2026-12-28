@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
 import {
   executeRaffleDraw,
   getRaffleById,
@@ -40,7 +41,7 @@ export async function POST(
 ) {
   try {
     const session = await getSessionPayload();
-    if (!session || session.role !== 'ADMIN') {
+    if (!session || !isAdminRole(session.role)) {
       return NextResponse.json({ error: 'Solo el administrador puede ejecutar el sorteo.' }, { status: 403 });
     }
 

@@ -3,6 +3,7 @@ import { ArrowRight, Calendar, CheckCircle2, Clock, Images, Trophy } from 'lucid
 import { Countdown } from '@/components/Countdown';
 import { RaffleReminderButton } from '@/components/RaffleReminderButton';
 import { formatCLP, formatDateCL, getStatusLabel } from '@/lib/format';
+import { isVideoUrl } from '@/lib/media';
 import type { RafflePublicSummary } from '@/types/domain';
 
 export function RaffleCard({ raffle }: { raffle: RafflePublicSummary }) {
@@ -14,18 +15,24 @@ export function RaffleCard({ raffle }: { raffle: RafflePublicSummary }) {
     100,
     Math.round((raffle.confirmedCount / raffle.totalTickets) * 100)
   );
-  const photoCount = Array.from(
-    new Set([raffle.prizeImageUrl, ...(raffle.galleryImages || [])].filter(Boolean))
-  ).length;
+  const allMedia = Array.from(
+    new Set([raffle.prizeImageUrl, ...(raffle.galleryImages || [])].filter(Boolean) as string[])
+  );
+  const photoCount = allMedia.filter((u) => !isVideoUrl(u)).length;
+  const videoCount = allMedia.filter(isVideoUrl).length;
+  const coverImage =
+    (!isVideoUrl(raffle.prizeImageUrl) && raffle.prizeImageUrl) ||
+    allMedia.find((u) => !isVideoUrl(u)) ||
+    '/images/brand/logo-nicodograu.webp';
 
   return (
     <article className="group h-full rounded-2xl bg-[#0D1118] border border-white/10 overflow-hidden flex flex-col hover:border-[#FF5A1F]/50 transition-all shadow-xl">
       <div className="relative aspect-[16/10] bg-[#07090E] overflow-hidden">
         <img
-          src={raffle.prizeImageUrl || '/images/brand/logo-nicodograu.webp'}
+          src={coverImage}
           alt={raffle.title}
           className={`w-full h-full transition-transform duration-500 ${
-            !raffle.prizeImageUrl || raffle.prizeImageUrl.includes('/logo-nicodograu')
+            coverImage.includes('/logo-nicodograu')
               ? 'object-contain p-8 group-hover:scale-[1.04]'
               : 'object-cover group-hover:scale-[1.03]'
           }`}
@@ -49,10 +56,12 @@ export function RaffleCard({ raffle }: { raffle: RafflePublicSummary }) {
           </span>
         </div>
         <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
-          {photoCount > 1 ? (
+          {photoCount + videoCount > 1 || videoCount > 0 ? (
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-white/15 text-[11px] font-semibold text-slate-200 backdrop-blur-md">
               <Images className="w-3.5 h-3.5 text-[#FF7A45]" />
-              {photoCount} fotos
+              {videoCount > 0
+                ? `${photoCount} fotos · ${videoCount} video${videoCount === 1 ? '' : 's'}`
+                : `${photoCount} fotos`}
             </span>
           ) : (
             <span />

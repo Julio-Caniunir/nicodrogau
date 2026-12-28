@@ -1,4 +1,4 @@
-export type UserRole = 'USER' | 'ADMIN';
+export type UserRole = 'USER' | 'ADMIN' | 'SUPERADMIN';
 
 export type RaffleSelectionMode = 'RANDOM' | 'MANUAL' | 'BOTH';
 
@@ -23,6 +23,7 @@ export interface UserRecord {
   rut: string | null;
   passwordHash: string;
   role: UserRole;
+  emailVerifiedAt?: string | null;
   createdAt: string;
 }
 
@@ -33,6 +34,7 @@ export interface SafeUser {
   phone: string;
   rut: string | null;
   role: UserRole;
+  emailVerifiedAt?: string | null;
   createdAt: string;
 }
 
@@ -71,6 +73,7 @@ export interface RaffleRecord {
   selectionMode: RaffleSelectionMode;
   reservationMinutes: number;
   status: RaffleStatus;
+  startsAt?: string | null;
   drawDate: string;
   bankAccountId: string | null;
   drawMethod: DrawMethod;
@@ -142,6 +145,16 @@ export interface RaffleReminderRecord {
   raffleId: string;
   email: string;
   name: string | null;
+  startingNotifiedAt?: string | null;
   notifiedAt: string | null;
+  createdAt: string;
+}
+
+export interface NewsletterSubscriberRecord {
+  id: string;
+  email: string;
+  name: string | null;
+  isActive: boolean;
+  unsubscribeToken: string;
   createdAt: string;
 }

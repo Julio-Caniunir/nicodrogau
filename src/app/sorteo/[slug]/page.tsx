@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { DrawStageClient } from '@/components/DrawStageClient';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
 import { getPublicRosterForRaffle, getRaffleBySlug } from '@/lib/db';
 import { getLegalConfig } from '@/lib/legal';
 
@@ -112,7 +113,7 @@ export default async function DrawStagePage({
         initialRaffle={raffle}
         initialRoster={roster}
         initialRosterHash={rosterHash}
-        isAdmin={session?.role === 'ADMIN'}
+        isAdmin={isAdminRole(session?.role)}
       />
     </div>
   );

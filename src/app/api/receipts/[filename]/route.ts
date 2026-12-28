@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
 import { listOrders } from '@/lib/db';
 
 const SAFE_FILENAME_RE = /^[a-f0-9-]+\.(jpg|jpeg|png|webp|pdf)$/i;
@@ -29,7 +30,7 @@ export async function GET(
       return NextResponse.json({ error: 'Archivo inválido.' }, { status: 400 });
     }
 
-    if (session.role !== 'ADMIN') {
+    if (!isAdminRole(session.role)) {
       const expectedUrl = `/api/receipts/${filename}`;
       const orders = await listOrders({ status: 'ALL' });
       const ownsReceipt = orders.some(

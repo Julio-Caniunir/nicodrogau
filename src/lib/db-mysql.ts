@@ -16,7 +16,8 @@ const MYSQL_SCHEMA_STATEMENTS = [
     phone VARCHAR(40) NOT NULL,
     rut VARCHAR(30) DEFAULT NULL,
     password_hash VARCHAR(255) NOT NULL,
-    role ENUM('USER', 'ADMIN') NOT NULL DEFAULT 'USER',
+    role ENUM('USER', 'ADMIN', 'SUPERADMIN') NOT NULL DEFAULT 'USER',
+    email_verified_at DATETIME(3) DEFAULT NULL,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_email (email),
@@ -48,6 +49,7 @@ const MYSQL_SCHEMA_STATEMENTS = [
     selection_mode ENUM('RANDOM', 'MANUAL', 'BOTH') NOT NULL DEFAULT 'BOTH',
     reservation_minutes INT NOT NULL DEFAULT 30,
     status ENUM('DRAFT', 'ACTIVE', 'PAUSED', 'CLOSED', 'DRAWN') NOT NULL DEFAULT 'DRAFT',
+    starts_at DATETIME(3) DEFAULT NULL,
     draw_date DATETIME(3) NOT NULL,
     bank_account_id VARCHAR(36) DEFAULT NULL,
     draw_method ENUM('LIVE_LOCK', 'OFFICIAL_LOTTERY', 'PROVABLY_FAIR') NOT NULL DEFAULT 'PROVABLY_FAIR',
@@ -122,12 +124,25 @@ const MYSQL_SCHEMA_STATEMENTS = [
     raffle_id VARCHAR(36) NOT NULL,
     email VARCHAR(160) NOT NULL,
     name VARCHAR(120) DEFAULT NULL,
+    starting_notified_at DATETIME(3) DEFAULT NULL,
     notified_at DATETIME(3) DEFAULT NULL,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     PRIMARY KEY (id),
     UNIQUE KEY uq_reminder_raffle_email (raffle_id, email),
     KEY idx_reminders_raffle (raffle_id),
     CONSTRAINT fk_reminders_raffle FOREIGN KEY (raffle_id) REFERENCES raffles (id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+    id VARCHAR(36) NOT NULL,
+    email VARCHAR(160) NOT NULL,
+    name VARCHAR(120) DEFAULT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    unsubscribe_token VARCHAR(64) NOT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_newsletter_email (email),
+    UNIQUE KEY uq_newsletter_token (unsubscribe_token),
+    KEY idx_newsletter_active (is_active)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
@@ -138,6 +153,38 @@ export async function ensureMysqlSchema(): Promise<void> {
   }
   try {
     await pool.query('ALTER TABLE raffles ADD COLUMN gallery_images MEDIUMTEXT DEFAULT NULL');
+  } catch {
+    // La columna ya existe
+  }
+  try {
+    await pool.query(
+      "ALTER TABLE users MODIFY COLUMN role ENUM('USER', 'ADMIN', 'SUPERADMIN') NOT NULL DEFAULT 'USER'"
+    );
+  } catch {
+    // Ya soporta SUPERADMIN o sin permisos DDL
+  }
+  try {
+    await pool.query(
+      'ALTER TABLE raffle_reminders ADD COLUMN starting_notified_at DATETIME(3) DEFAULT NULL AFTER name'
+    );
+  } catch {
+    // La columna ya existe
+  }
+  try {
+    await pool.query(
+      'ALTER TABLE raffles ADD COLUMN starts_at DATETIME(3) DEFAULT NULL AFTER draw_date'
+    );
+  } catch {
+    // La columna ya existe
+  }
+  try {
+    await pool.query(
+      'ALTER TABLE users ADD COLUMN email_verified_at DATETIME(3) DEFAULT NULL AFTER role'
+    );
+    // Marcar usuarios existentes (incluyendo admins) como verificados en la migración inicial
+    await pool.query(
+      'UPDATE users SET email_verified_at = created_at WHERE email_verified_at IS NULL'
+    );
   } catch {
     // La columna ya existe
   }

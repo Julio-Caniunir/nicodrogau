@@ -77,6 +77,7 @@ const path = require('path');
 
 const standaloneDir = path.join(__dirname, 'standalone');
 const envPath = path.join(standaloneDir, '.env');
+const PROTECTED_KEYS = new Set(['PORT', 'HOSTNAME', 'NODE_ENV', 'PATH', 'HOME', 'PWD']);
 if (fs.existsSync(envPath)) {
   const raw = fs.readFileSync(envPath, 'utf8');
   for (const line of raw.split(/\\r?\\n/)) {
@@ -91,7 +92,7 @@ if (fs.existsSync(envPath)) {
     }
     // Revertir escapes de dotenv-expand (ej. \\$ -> $)
     val = val.replace(/\\\\\\$/g, '$');
-    if (process.env[key] === undefined) {
+    if (!PROTECTED_KEYS.has(key)) {
       process.env[key] = val;
     }
   }

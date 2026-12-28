@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
 import { maskParticipantName } from '@/lib/crypto';
 import { getOrderByCode } from '@/lib/db';
 
@@ -16,7 +17,7 @@ export async function GET(
 
     const session = await getSessionPayload();
     const isOwnerOrAdmin =
-      session && (session.role === 'ADMIN' || session.sub === order.userId);
+      session && (isAdminRole(session.role) || session.sub === order.userId);
 
     if (isOwnerOrAdmin) {
       return NextResponse.json({ order });

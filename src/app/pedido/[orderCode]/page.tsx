@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
 import { OrderCheckoutClient } from '@/components/OrderCheckoutClient';
 import { maskParticipantName } from '@/lib/crypto';
 import { getOrderByCode, listBankAccounts } from '@/lib/db';
@@ -23,7 +24,7 @@ export default async function OrderPage({
 
   const session = await getSessionPayload();
   const isOwnerOrAdmin =
-    session && (session.role === 'ADMIN' || session.sub === order.userId);
+    session && (isAdminRole(session.role) || session.sub === order.userId);
 
   const safeOrder = isOwnerOrAdmin
     ? order

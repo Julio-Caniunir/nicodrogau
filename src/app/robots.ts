@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next';
 import { getLegalConfig } from '@/lib/legal';
 
 const PUBLIC_ALLOW = ['/', '/rifa/', '/sorteo/', '/verificar', '/bases', '/privacidad', '/llms.txt'];
-const PRIVATE_DISALLOW = ['/admin', '/api/', '/pedido/', '/mis-tickets', '/ingresar', '/stickers-showroom'];
+const PRIVATE_DISALLOW = ['/admin', '/api/', '/pedido/', '/mis-tickets', '/ingresar', '/recuperar', '/verificar-correo', '/stickers-showroom'];
 
 export default function robots(): MetadataRoute.Robots {
   const { siteUrl } = getLegalConfig();

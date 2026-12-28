@@ -160,12 +160,12 @@ export default async function RootLayout({
         <WhatsAppSupportButton />
         <CookieNotice />
         <footer className="border-t border-white/10 bg-[#07090E] mt-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 text-sm text-slate-400">
-            <div className="flex items-center gap-4">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col md:flex-row items-center justify-between gap-6 text-sm text-slate-400 text-center md:text-left">
+            <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 max-w-md md:max-w-none">
               <img
                 src="/images/brand/logo-nicodograu.webp"
                 alt="Nico Dograu"
-                className="h-12 w-auto object-contain"
+                className="h-12 w-auto object-contain shrink-0"
               />
               <div>
                 <p className="font-display text-base font-bold text-white tracking-tight">
@@ -176,7 +176,7 @@ export default async function RootLayout({
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-5 text-xs">
+            <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-5 gap-y-2.5 text-xs">
               <a href="/#sorteos" className="hover:text-[#FF7A45] transition-colors">
                 Sorteos Activos
               </a>
@@ -195,7 +195,7 @@ export default async function RootLayout({
             </div>
           </div>
           <div className="border-t border-white/5 bg-[#050608]">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-24 lg:pb-16 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left text-[11px] text-slate-500">
               <p>© {new Date().getFullYear()} nicodograu.cl · Todos los derechos reservados.</p>
               <p>
                 Sitio web creado por{' '}

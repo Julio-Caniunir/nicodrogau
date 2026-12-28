@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AuthForm } from '@/components/AuthForm';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 export default async function LoginPage() {
   const session = await getSessionPayload();
   if (session) {
-    redirect(session.role === 'ADMIN' ? '/admin' : '/mis-tickets');
+    redirect(isAdminRole(session.role) ? '/admin' : '/mis-tickets');
   }
 
   return (

@@ -9,6 +9,7 @@ import {
 } from '@/lib/auth';
 import { getUserByEmail } from '@/lib/db';
 import { extractClientIp } from '@/lib/rate-limit';
+import { isAdminRole } from '@/lib/roles';
 
 export async function POST(req: NextRequest) {
   try {
@@ -40,6 +41,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'Credenciales inválidas.' },
         { status: 401 }
+      );
+    }
+
+    if (!isAdminRole(user.role) && !user.emailVerifiedAt) {
+      return NextResponse.json(
+        {
+          error:
+            'Debes confirmar tu correo electrónico antes de iniciar sesión. Revisa tu bandeja (y Spam / Correo no deseado).',
+          code: 'EMAIL_NOT_VERIFIED',
+          email: user.email,
+        },
+        { status: 403 }
       );
     }
 

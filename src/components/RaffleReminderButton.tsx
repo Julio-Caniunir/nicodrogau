@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bell, BellRing, CheckCircle2, Loader2, Mail, X } from 'lucide-react';
+import { AlertCircle, Bell, BellRing, CheckCircle2, Loader2, Mail, X } from 'lucide-react';
 import { formatDateCL } from '@/lib/format';
 
 export function RaffleReminderButton({
@@ -155,6 +155,15 @@ export function RaffleReminderButton({
               <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/30 p-4 space-y-3 text-center">
                 <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
                 <p className="text-sm text-emerald-200 font-medium">{successMsg}</p>
+                <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 text-left flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <p className="text-[11px] sm:text-xs text-amber-100/90 leading-relaxed">
+                    <strong>¿No ves el correo?</strong> Revisa tu carpeta de{' '}
+                    <strong>Spam</strong>, <strong>Correo no deseado</strong> o{' '}
+                    <strong>Promociones</strong> (remitente:{' '}
+                    <strong className="text-white">contacto@nicodograu.cl</strong>).
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
@@ -214,8 +223,8 @@ export function RaffleReminderButton({
                     </>
                   )}
                 </button>
-                <p className="text-[11px] text-slate-500 text-center">
-                  Solo te escribiremos para avisarte del sorteo y resultado oficial.
+                <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+                  Solo te escribiremos para avisarte del sorteo y resultado oficial. Si no lo ves, revisa <strong className="text-amber-300">Spam o Correo no deseado</strong>.
                 </p>
               </form>
             )}

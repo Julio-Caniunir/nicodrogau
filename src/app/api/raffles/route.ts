@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionPayload } from '@/lib/auth';
+import { isAdminRole } from '@/lib/roles';
+import { isVideoUrl, MAX_GALLERY_VIDEOS } from '@/lib/media';
 import { createRaffle, listRaffles } from '@/lib/db';
 import type { DrawMethod, RaffleSelectionMode, RaffleStatus } from '@/types/domain';
 
@@ -8,7 +10,7 @@ export async function GET(req: NextRequest) {
     const includeAll = req.nextUrl.searchParams.get('all') === '1';
     if (includeAll) {
       const session = await getSessionPayload();
-      if (!session || session.role !== 'ADMIN') {
+      if (!session || !isAdminRole(session.role)) {
         return NextResponse.json({ error: 'No autorizado.' }, { status: 403 });
       }
       const raffles = await listRaffles(true);
@@ -25,7 +27,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const session = await getSessionPayload();
-    if (!session || session.role !== 'ADMIN') {
+    if (!session || !isAdminRole(session.role)) {
       return NextResponse.json({ error: 'Solo administradores pueden crear rifas.' }, { status: 403 });
     }
 
@@ -40,6 +42,7 @@ export async function POST(req: NextRequest) {
       selectionMode?: RaffleSelectionMode;
       reservationMinutes?: number;
       status?: RaffleStatus;
+      startsAt?: string | null;
       drawDate?: string;
       bankAccountId?: string | null;
       drawMethod?: DrawMethod;
@@ -50,6 +53,16 @@ export async function POST(req: NextRequest) {
     if (!body.title || !body.ticketPrice || !body.totalTickets || !body.drawDate) {
       return NextResponse.json(
         { error: 'Completa título, precio, total de tickets y fecha de sorteo.' },
+        { status: 400 }
+      );
+    }
+
+    if (
+      Array.isArray(body.galleryImages) &&
+      body.galleryImages.filter((u) => isVideoUrl(u)).length > MAX_GALLERY_VIDEOS
+    ) {
+      return NextResponse.json(
+        { error: `Solo se permiten hasta ${MAX_GALLERY_VIDEOS} videos por rifa.` },
         { status: 400 }
       );
     }
@@ -67,6 +80,20 @@ export async function POST(req: NextRequest) {
             },
           ];
 
+    if (body.startsAt) {
+      const startMs = new Date(body.startsAt).getTime();
+      const drawMs = new Date(body.drawDate).getTime();
+      if (!Number.isFinite(startMs)) {
+        return NextResponse.json({ error: 'Fecha de apertura inválida.' }, { status: 400 });
+      }
+      if (Number.isFinite(drawMs) && startMs >= drawMs) {
+        return NextResponse.json(
+          { error: 'La fecha de apertura debe ser anterior a la fecha del sorteo.' },
+          { status: 400 }
+        );
+      }
+    }
+
     const raffle = await createRaffle({
       title: body.title,
       subtitle: body.subtitle || `Rifa oficial · ${body.totalTickets} números disponibles`,
@@ -78,6 +105,7 @@ export async function POST(req: NextRequest) {
       selectionMode: body.selectionMode || 'BOTH',
       reservationMinutes: Number(body.reservationMinutes || 30),
       status: body.status || 'ACTIVE',
+      startsAt: body.startsAt || null,
       drawDate: body.drawDate,
       bankAccountId: body.bankAccountId || null,
       drawMethod: 'PROVABLY_FAIR',

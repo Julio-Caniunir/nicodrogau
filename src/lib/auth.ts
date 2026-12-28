@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { SignJWT, jwtVerify } from 'jose';
 import { LRUCache } from 'lru-cache';
 import { cookies } from 'next/headers';
+import { normalizeUserRole } from '@/lib/roles';
 import type { SafeUser, UserRecord, UserRole } from '@/types/domain';
 
 export const SESSION_COOKIE_NAME = 'nd_session';
@@ -38,6 +39,7 @@ export function sanitizeUser(user: UserRecord): SafeUser {
     phone: user.phone,
     rut: user.rut,
     role: user.role,
+    emailVerifiedAt: user.emailVerifiedAt ?? null,
     createdAt: user.createdAt,
   };
 }
@@ -70,7 +72,7 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
     }
     return {
       sub: String(payload.sub),
-      role: payload.role === 'ADMIN' ? 'ADMIN' : 'USER',
+      role: normalizeUserRole(String(payload.role)),
       email: String(payload.email),
       name: String(payload.name),
     };
@@ -134,4 +136,78 @@ export function recordFailedLogin(ip: string): void {
 
 export function clearLoginFailures(ip: string): void {
   loginAttemptsCache.delete(ip);
+}
+
+// Token JWT de recuperación de contraseña (1 hora, de un solo uso porque valida el fingerprint actual del hash)
+export async function signPasswordResetToken(user: {
+  id: string;
+  email: string;
+  passwordHash: string;
+}): Promise<string> {
+  return new SignJWT({
+    purpose: 'password-reset',
+    email: user.email,
+    fp: user.passwordHash.slice(0, 12),
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(user.id)
+    .setIssuedAt()
+    .setExpirationTime('1h')
+    .sign(getJwtSecretKey());
+}
+
+export async function verifyPasswordResetToken(
+  token: string
+): Promise<{ userId: string; email: string; fp: string } | null> {
+  try {
+    const { payload } = await jwtVerify(token, getJwtSecretKey());
+    if (
+      payload.purpose !== 'password-reset' ||
+      !payload.sub ||
+      !payload.email ||
+      !payload.fp
+    ) {
+      return null;
+    }
+    return {
+      userId: String(payload.sub),
+      email: String(payload.email),
+      fp: String(payload.fp),
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Token JWT de confirmación de correo electrónico (válido por 24 horas)
+export async function signEmailVerifyToken(user: {
+  id: string;
+  email: string;
+}): Promise<string> {
+  return new SignJWT({
+    purpose: 'verify-email',
+    email: user.email.toLowerCase(),
+  })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(user.id)
+    .setIssuedAt()
+    .setExpirationTime('24h')
+    .sign(getJwtSecretKey());
+}
+
+export async function verifyEmailVerifyToken(
+  token: string
+): Promise<{ userId: string; email: string } | null> {
+  try {
+    const { payload } = await jwtVerify(token, getJwtSecretKey());
+    if (payload.purpose !== 'verify-email' || !payload.sub || !payload.email) {
+      return null;
+    }
+    return {
+      userId: String(payload.sub),
+      email: String(payload.email).toLowerCase(),
+    };
+  } catch {
+    return null;
+  }
 }

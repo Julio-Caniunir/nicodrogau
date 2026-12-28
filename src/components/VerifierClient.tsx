@@ -122,9 +122,11 @@ export function VerifierClient({
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
+              id="verify-search"
+              name="q"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Código de pedido, correo, RUT o N° de ticket..."
+              placeholder="Pedido, correo, RUT o N° ticket"
               aria-label="Buscar ticket o pedido"
               className="w-full h-12 pl-10 pr-4 rounded-xl bg-[#07090E] border border-white/15 focus:border-[#FF5A1F] focus:outline-none text-sm text-white placeholder:text-slate-500 transition-colors"
             />
@@ -132,7 +134,7 @@ export function VerifierClient({
           <button
             type="submit"
             disabled={loading || !query.trim()}
-            className="h-12 px-5 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 disabled:opacity-50 text-white font-bold text-sm inline-flex items-center justify-center gap-2 studio-glow cursor-pointer transition-all shrink-0"
+            className="h-12 px-5 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 disabled:bg-none disabled:bg-white/10 disabled:text-slate-300 text-white font-bold text-sm inline-flex items-center justify-center gap-2 studio-glow disabled:shadow-none cursor-pointer transition-all shrink-0"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
             Buscar
@@ -179,17 +181,17 @@ export function VerifierClient({
           <p className="text-xs font-medium text-slate-300">
             Puedes buscar cualquier participación ingresando:
           </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px]">
-            <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300 font-mono-num">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center gap-2 text-[11px]">
+            <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300 font-mono-num">
               Código: ND-XXXX
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300">
+            <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300">
               Correo electrónico
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300">
+            <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300">
               RUT
             </span>
-            <span className="px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300 font-mono-num">
+            <span className="px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 text-slate-300 font-mono-num">
               N° Ticket: 0222
             </span>
           </div>

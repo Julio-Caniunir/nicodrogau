@@ -34,7 +34,7 @@ export function CookieNotice() {
     <aside
       role="status"
       aria-label="Aviso de cookies técnicas"
-      className="fixed bottom-4 left-4 right-20 sm:right-auto sm:max-w-sm z-40 rounded-2xl bg-[#0C1018]/95 backdrop-blur-md border border-white/15 px-3.5 py-3 shadow-2xl flex items-center gap-3"
+      className="fixed bottom-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-md z-40 rounded-2xl bg-[#0C1018]/95 backdrop-blur-md border border-white/15 px-4 py-3 shadow-2xl flex items-center justify-center gap-3"
     >
       <ShieldCheck className="w-4 h-4 text-[#FF7A45] shrink-0" />
       <p className="text-[11px] leading-snug text-slate-300 flex-1">
