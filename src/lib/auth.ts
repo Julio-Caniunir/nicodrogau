@@ -12,8 +12,13 @@ const loginAttemptsCache = new LRUCache<string, { count: number; resetAt: number
 });
 
 function getJwtSecretKey(): Uint8Array {
-  const secret =
-    process.env.AUTH_SECRET || 'nicodograu_fallback_dev_secret_solo_desarrollo_2026';
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('AUTH_SECRET es obligatorio en producción.');
+    }
+    return new TextEncoder().encode('nicodograu_fallback_dev_secret_solo_desarrollo_2026');
+  }
   return new TextEncoder().encode(secret);
 }
 

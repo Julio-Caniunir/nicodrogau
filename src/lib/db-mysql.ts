@@ -117,6 +117,18 @@ const MYSQL_SCHEMA_STATEMENTS = [
     CONSTRAINT fk_tickets_order FOREIGN KEY (order_id) REFERENCES orders (id) ON DELETE CASCADE,
     CONSTRAINT fk_tickets_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS raffle_reminders (
+    id VARCHAR(36) NOT NULL,
+    raffle_id VARCHAR(36) NOT NULL,
+    email VARCHAR(160) NOT NULL,
+    name VARCHAR(120) DEFAULT NULL,
+    notified_at DATETIME(3) DEFAULT NULL,
+    created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_reminder_raffle_email (raffle_id, email),
+    KEY idx_reminders_raffle (raffle_id),
+    CONSTRAINT fk_reminders_raffle FOREIGN KEY (raffle_id) REFERENCES raffles (id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
 export async function ensureMysqlSchema(): Promise<void> {

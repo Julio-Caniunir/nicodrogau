@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ImagePlus, Loader2, Star, Trash2, Upload, X } from 'lucide-react';
+import { ImagePlus, Loader2, ShieldCheck, Star, Trash2, Upload, X } from 'lucide-react';
+import { MaterialDateTimePicker } from '@/components/MaterialDateTimePicker';
 import type {
   BankAccountRecord,
-  DrawMethod,
   RafflePublicSummary,
   RaffleSelectionMode,
 } from '@/types/domain';
@@ -25,14 +25,13 @@ export function RaffleFormModal({
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [description, setDescription] = useState('');
-  const [prizeImageUrl, setPrizeImageUrl] = useState('/images/garage/studio-side-1.webp');
+  const [prizeImageUrl, setPrizeImageUrl] = useState('/images/brand/logo-nicodograu.webp');
   const [galleryImages, setGalleryImages] = useState<string[]>([]);
   const [ticketPrice, setTicketPrice] = useState(5000);
   const [totalTickets, setTotalTickets] = useState(1000);
   const [selectionMode, setSelectionMode] = useState<RaffleSelectionMode>('BOTH');
   const [reservationMinutes, setReservationMinutes] = useState(15);
   const [drawDate, setDrawDate] = useState('');
-  const [drawMethod, setDrawMethod] = useState<DrawMethod>('PROVABLY_FAIR');
   const [bankAccountId, setBankAccountId] = useState(banks[0]?.id || '');
   const [isFeatured, setIsFeatured] = useState(false);
 
@@ -48,7 +47,7 @@ export function RaffleFormModal({
       setTitle(editingRaffle.title);
       setSubtitle(editingRaffle.subtitle);
       setDescription(editingRaffle.description);
-      const mainImg = editingRaffle.prizeImageUrl || '/images/garage/studio-side-1.webp';
+      const mainImg = editingRaffle.prizeImageUrl || '/images/brand/logo-nicodograu.webp';
       setPrizeImageUrl(mainImg);
       const initialGallery =
         editingRaffle.galleryImages && editingRaffle.galleryImages.length > 0
@@ -60,21 +59,19 @@ export function RaffleFormModal({
       setSelectionMode(editingRaffle.selectionMode);
       setReservationMinutes(editingRaffle.reservationMinutes);
       setDrawDate(new Date(editingRaffle.drawDate).toISOString().slice(0, 16));
-      setDrawMethod(editingRaffle.drawMethod);
       setBankAccountId(editingRaffle.bankAccountId || banks[0]?.id || '');
       setIsFeatured(editingRaffle.isFeatured);
     } else {
       setTitle('');
       setSubtitle('');
       setDescription('');
-      setPrizeImageUrl('/images/garage/studio-side-1.webp');
+      setPrizeImageUrl('/images/brand/logo-nicodograu.webp');
       setGalleryImages([]);
       setTicketPrice(5000);
       setTotalTickets(1000);
       setSelectionMode('BOTH');
       setReservationMinutes(15);
       setDrawDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16));
-      setDrawMethod('PROVABLY_FAIR');
       setBankAccountId(banks[0]?.id || '');
       setIsFeatured(false);
     }
@@ -138,7 +135,7 @@ export function RaffleFormModal({
     setGalleryImages((prev) => {
       const next = prev.filter((item) => item !== url);
       if (prizeImageUrl === url) {
-        setPrizeImageUrl(next[0] || '/images/garage/studio-side-1.webp');
+        setPrizeImageUrl(next[0] || '/images/brand/logo-nicodograu.webp');
       }
       return next;
     });
@@ -167,7 +164,7 @@ export function RaffleFormModal({
             selectionMode,
             reservationMinutes,
             drawDate: new Date(drawDate).toISOString(),
-            drawMethod,
+            drawMethod: 'PROVABLY_FAIR',
             bankAccountId: bankAccountId || null,
             isFeatured,
           }),
@@ -188,7 +185,8 @@ export function RaffleFormModal({
             title,
             subtitle,
             description,
-            prizeImageUrl: prizeImageUrl.trim() || finalGallery[0] || '/images/garage/studio-side-1.webp',
+            prizeImageUrl:
+              prizeImageUrl.trim() || finalGallery[0] || '/images/brand/logo-nicodograu.webp',
             galleryImages: finalGallery,
             ticketPrice,
             totalTickets,
@@ -196,7 +194,7 @@ export function RaffleFormModal({
             reservationMinutes,
             status: 'ACTIVE',
             drawDate: new Date(drawDate).toISOString(),
-            drawMethod,
+            drawMethod: 'PROVABLY_FAIR',
             bankAccountId: bankAccountId || null,
             isFeatured,
             packs: [
@@ -240,274 +238,318 @@ export function RaffleFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="max-w-2xl w-full rounded-3xl bg-[#0C1018] border border-white/15 p-6 space-y-4 my-8"
+        className="max-w-5xl w-full rounded-3xl bg-[#0C1018] border border-white/15 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
       >
-        <div className="flex items-center justify-between">
-          <h3 className="font-display text-xl font-bold text-white">
-            {editingRaffle ? 'Editar Rifa y Fotos' : 'Crear Nueva Rifa Independiente'}
-          </h3>
+        {/* Cabecera fija */}
+        <div className="px-5 sm:px-6 py-4 border-b border-white/10 bg-[#090C12] flex items-center justify-between gap-3 shrink-0">
+          <div>
+            <h3 className="font-display text-lg sm:text-xl font-bold text-white leading-tight">
+              {editingRaffle ? 'Editar Rifa y Fotos' : 'Crear Nueva Rifa Independiente'}
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Configura portada, galería, valores y fecha del sorteo en un solo lugar.
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg bg-white/5 text-slate-300 hover:text-white cursor-pointer"
+            aria-label="Cerrar modal"
+            className="p-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* IMAGEN PRINCIPAL */}
-        <div className="rounded-2xl bg-[#06090F] border border-white/10 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-white">
-              Imagen Principal (Portada y Tarjeta)
-            </span>
-            <label className="px-3 py-1.5 rounded-xl bg-[#FF5A1F] hover:brightness-110 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer">
-              {uploadingMain ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Upload className="w-3.5 h-3.5" />
-              )}
-              {uploadingMain ? 'Subiendo...' : 'Subir Imagen Principal'}
-              <input
-                type="file"
-                accept=".jpg,.jpeg,.png,.webp"
-                onChange={handleMainUpload}
-                className="hidden"
-              />
-            </label>
-          </div>
+        {/* Contenido en 2 columnas en desktop */}
+        <div className="p-5 sm:p-6 overflow-y-auto grid lg:grid-cols-12 gap-5">
+          {/* COLUMNA IZQUIERDA: Medios y visibilidad */}
+          <div className="lg:col-span-5 space-y-4">
+            {/* IMAGEN PRINCIPAL */}
+            <div className="rounded-2xl bg-[#06090F] border border-white/10 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-white">
+                  Imagen Principal (Portada)
+                </span>
+                <label className="px-3 py-1.5 rounded-xl bg-[#FF5A1F] hover:brightness-110 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer">
+                  {uploadingMain ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  {uploadingMain ? 'Subiendo...' : 'Subir'}
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp"
+                    onChange={handleMainUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <div className="w-full sm:w-40 aspect-[16/10] rounded-xl overflow-hidden border border-white/10 bg-black shrink-0">
-              {prizeImageUrl ? (
-                <img
-                  src={prizeImageUrl}
-                  alt="Vista previa principal"
-                  className="w-full h-full object-cover"
-                />
-              ) : null}
-            </div>
-            <input
-              value={prizeImageUrl}
-              onChange={(e) => setPrizeImageUrl(e.target.value)}
-              placeholder="URL o ruta de imagen principal..."
-              className="w-full h-10 px-3 rounded-xl bg-[#0C1018] border border-white/15 text-xs text-slate-200 font-mono-num"
-            />
-          </div>
-        </div>
-
-        {/* GALERIA DE IMAGENES */}
-        <div className="rounded-2xl bg-[#06090F] border border-white/10 p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="text-xs font-semibold text-white">
-                Galería de Fotos del Premio ({galleryImages.length})
-              </span>
-              <p className="text-[11px] text-slate-400">
-                Puedes subir varias fotos juntas. Toca la estrella para fijar cualquiera como principal.
-              </p>
-            </div>
-            <label className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer">
-              {uploadingGallery ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <ImagePlus className="w-3.5 h-3.5 text-[#FF7A45]" />
-              )}
-              {uploadingGallery ? 'Subiendo...' : 'Subir a Galería'}
-              <input
-                type="file"
-                multiple
-                accept=".jpg,.jpeg,.png,.webp"
-                onChange={handleGalleryUpload}
-                className="hidden"
-              />
-            </label>
-          </div>
-
-          {galleryImages.length > 0 && (
-            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-              {galleryImages.map((url) => {
-                const isMain = prizeImageUrl === url;
-                return (
-                  <div
-                    key={url}
-                    className={`relative group aspect-[16/10] rounded-xl overflow-hidden border ${
-                      isMain ? 'border-[#FF5A1F] ring-2 ring-[#FF5A1F]/40' : 'border-white/15'
+              <div className="w-full aspect-[16/10] rounded-xl overflow-hidden border border-white/10 bg-[#0A0E16]">
+                {prizeImageUrl ? (
+                  <img
+                    src={prizeImageUrl}
+                    alt="Vista previa principal"
+                    className={`w-full h-full ${
+                      prizeImageUrl.includes('/logo-nicodograu')
+                        ? 'object-contain p-6'
+                        : 'object-cover'
                     }`}
-                  >
-                    <img src={url} alt="Foto galería" className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setPrizeImageUrl(url)}
-                        title="Usar como imagen principal"
-                        className="p-1.5 rounded-lg bg-[#FF5A1F] text-white cursor-pointer"
-                      >
-                        <Star className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeGalleryImage(url)}
-                        title="Quitar de la galería"
-                        className="p-1.5 rounded-lg bg-rose-600 text-white cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+                  />
+                ) : null}
+              </div>
             </div>
-          )}
+
+            {/* GALERIA DE IMAGENES */}
+            <div className="rounded-2xl bg-[#06090F] border border-white/10 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="text-xs font-semibold text-white">
+                    Galería del Premio ({galleryImages.length})
+                  </span>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Sube varias fotos y toca la estrella para fijar la portada.
+                  </p>
+                </div>
+                <label className="shrink-0 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer">
+                  {uploadingGallery ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ImagePlus className="w-3.5 h-3.5 text-[#FF7A45]" />
+                  )}
+                  {uploadingGallery ? 'Subiendo...' : 'Añadir'}
+                  <input
+                    type="file"
+                    multiple
+                    accept=".jpg,.jpeg,.png,.webp"
+                    onChange={handleGalleryUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {galleryImages.length > 0 ? (
+                <div className="grid grid-cols-3 gap-2">
+                  {galleryImages.map((url) => {
+                    const isMain = prizeImageUrl === url;
+                    return (
+                      <div
+                        key={url}
+                        className={`relative group aspect-[16/10] rounded-xl overflow-hidden border ${
+                          isMain ? 'border-[#FF5A1F] ring-2 ring-[#FF5A1F]/40' : 'border-white/15'
+                        }`}
+                      >
+                        <img src={url} alt="Foto galería" className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setPrizeImageUrl(url)}
+                            title="Usar como imagen principal"
+                            className="p-1.5 rounded-lg bg-[#FF5A1F] text-white cursor-pointer"
+                          >
+                            <Star className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeGalleryImage(url)}
+                            title="Quitar de la galería"
+                            className="p-1.5 rounded-lg bg-rose-600 text-white cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-[11px] text-slate-500 text-center py-3 rounded-xl border border-dashed border-white/10">
+                  Sin fotos extra por ahora.
+                </p>
+              )}
+            </div>
+
+            <label className="rounded-2xl bg-[#06090F] border border-white/10 px-4 py-3 flex items-center gap-3 text-xs text-slate-200 cursor-pointer hover:border-[#FF5A1F]/40 transition-colors">
+              <input
+                type="checkbox"
+                checked={isFeatured}
+                onChange={(e) => setIsFeatured(e.target.checked)}
+                className="w-4 h-4 accent-[#FF5A1F] rounded"
+              />
+              <div>
+                <p className="font-semibold text-white">Rifa destacada en portada</p>
+                <p className="text-[11px] text-slate-400">
+                  Aparecerá en el banner principal del inicio.
+                </p>
+              </div>
+            </label>
+          </div>
+
+          {/* COLUMNA DERECHA: Datos y parámetros */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="space-y-3.5 rounded-2xl bg-[#06090F]/70 border border-white/10 p-4 sm:p-5">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  Título del premio *
+                </label>
+                <input
+                  required
+                  placeholder="Ej: KTM Duke Edición Do Grau + $1.000.000"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full h-11 px-3.5 rounded-xl bg-[#0C1018] border border-white/15 focus:border-[#FF5A1F] focus:outline-none text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  Subtítulo corto *
+                </label>
+                <input
+                  required
+                  placeholder="Ej: Gran Sorteo Principal · 1.000 números únicos (000 al 999)"
+                  value={subtitle}
+                  onChange={(e) => setSubtitle(e.target.value)}
+                  className="w-full h-11 px-3.5 rounded-xl bg-[#0C1018] border border-white/15 focus:border-[#FF5A1F] focus:outline-none text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  Descripción y bases resumidas
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder="Detalles del premio, entrega y condiciones principales..."
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full p-3.5 rounded-xl bg-[#0C1018] border border-white/15 focus:border-[#FF5A1F] focus:outline-none text-sm text-white resize-y"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-3.5 rounded-2xl bg-[#06090F]/70 border border-white/10 p-4 sm:p-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Precio CLP</label>
+                  <input
+                    type="number"
+                    min={500}
+                    required
+                    value={ticketPrice}
+                    onChange={(e) => setTicketPrice(Number(e.target.value))}
+                    className="w-full h-10 px-3 rounded-xl bg-[#0C1018] border border-white/15 focus:border-[#FF5A1F] focus:outline-none text-sm font-mono-num text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Total números</label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={10000}
+                    required
+                    disabled={Boolean(editingRaffle)}
+                    value={totalTickets}
+                    onChange={(e) => setTotalTickets(Number(e.target.value))}
+                    className="w-full h-10 px-3 rounded-xl bg-[#0C1018] border border-white/15 focus:border-[#FF5A1F] focus:outline-none text-sm font-mono-num text-white disabled:opacity-50"
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1">
+                  <label className="block text-[11px] text-slate-400 mb-1">Minutos reserva</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={1440}
+                    required
+                    value={reservationMinutes}
+                    onChange={(e) => setReservationMinutes(Number(e.target.value))}
+                    className="w-full h-10 px-3 rounded-xl bg-[#0C1018] border border-white/15 focus:border-[#FF5A1F] focus:outline-none text-sm font-mono-num text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Modo de selección</label>
+                  <select
+                    value={selectionMode}
+                    onChange={(e) => setSelectionMode(e.target.value as RaffleSelectionMode)}
+                    className="w-full h-10 px-3 rounded-xl bg-[#0C1018] border border-white/15 text-xs text-white focus:border-[#FF5A1F] focus:outline-none"
+                  >
+                    <option value="BOTH">Packs Aleatorios + Grilla Manual</option>
+                    <option value="RANDOM">Solo Packs Aleatorios</option>
+                    <option value="MANUAL">Solo Grilla Manual</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Método de Sorteador</label>
+                  <div className="w-full h-10 px-3 rounded-xl bg-[#0C1018] border border-emerald-500/30 text-xs text-emerald-300 flex items-center gap-2 font-medium">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
+                    Sobre Sellado (Provably Fair)
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">
+                    Fecha estimada sorteo
+                  </label>
+                  <MaterialDateTimePicker value={drawDate} onChange={setDrawDate} required />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">Cuenta Bancaria</label>
+                  <select
+                    value={bankAccountId}
+                    onChange={(e) => setBankAccountId(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl bg-[#0C1018] border border-white/15 text-xs text-white focus:border-[#FF5A1F] focus:outline-none"
+                  >
+                    {banks.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.bankName} ({b.accountNumber})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {error && (
+              <div className="rounded-xl bg-rose-500/15 border border-rose-500/40 px-4 py-2.5 text-xs text-rose-200">
+                {error}
+              </div>
+            )}
+          </div>
         </div>
 
-        <input
-          required
-          placeholder="Título del premio (ej: iPhone 16 Pro Max + $500.000)"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="w-full h-11 px-3.5 rounded-xl bg-[#06090F] border border-white/15 text-sm text-white"
-        />
-        <input
-          required
-          placeholder="Subtítulo corto"
-          value={subtitle}
-          onChange={(e) => setSubtitle(e.target.value)}
-          className="w-full h-11 px-3.5 rounded-xl bg-[#06090F] border border-white/15 text-sm text-white"
-        />
-        <textarea
-          rows={3}
-          placeholder="Descripción y bases resumidas"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          className="w-full p-3.5 rounded-xl bg-[#06090F] border border-white/15 text-sm text-white"
-        />
-
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Precio CLP</label>
-            <input
-              type="number"
-              min={500}
-              required
-              value={ticketPrice}
-              onChange={(e) => setTicketPrice(Number(e.target.value))}
-              className="w-full h-10 px-3 rounded-xl bg-[#06090F] border border-white/15 text-sm text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Total números</label>
-            <input
-              type="number"
-              min={10}
-              max={10000}
-              required
-              disabled={Boolean(editingRaffle)}
-              value={totalTickets}
-              onChange={(e) => setTotalTickets(Number(e.target.value))}
-              className="w-full h-10 px-3 rounded-xl bg-[#06090F] border border-white/15 text-sm text-white disabled:opacity-50"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Minutos reserva</label>
-            <input
-              type="number"
-              min={5}
-              max={1440}
-              required
-              value={reservationMinutes}
-              onChange={(e) => setReservationMinutes(Number(e.target.value))}
-              className="w-full h-10 px-3 rounded-xl bg-[#06090F] border border-white/15 text-sm text-white"
-            />
-          </div>
+        {/* Footer fijo */}
+        <div className="px-5 sm:px-6 py-4 border-t border-white/10 bg-[#090C12] flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] px-5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 cursor-pointer transition-colors"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={saving || uploadingMain || uploadingGallery}
+            className="min-h-[44px] px-6 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 disabled:opacity-50 text-white font-bold text-sm cursor-pointer studio-glow transition-all"
+          >
+            {saving
+              ? 'Guardando...'
+              : editingRaffle
+                ? 'Guardar Cambios de Rifa'
+                : 'Publicar Nueva Rifa Activa'}
+          </button>
         </div>
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Modo de selección</label>
-            <select
-              value={selectionMode}
-              onChange={(e) => setSelectionMode(e.target.value as RaffleSelectionMode)}
-              className="w-full h-10 px-3 rounded-xl bg-[#06090F] border border-white/15 text-xs text-white"
-            >
-              <option value="BOTH">Packs Aleatorios + Grilla Manual</option>
-              <option value="RANDOM">Solo Packs Aleatorios</option>
-              <option value="MANUAL">Solo Grilla Manual</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Método de Sorteador</label>
-            <select
-              value={drawMethod}
-              onChange={(e) => setDrawMethod(e.target.value as DrawMethod)}
-              className="w-full h-10 px-3 rounded-xl bg-[#06090F] border border-white/15 text-xs text-white"
-            >
-              <option value="PROVABLY_FAIR">Sobre Sellado (Provably Fair)</option>
-              <option value="OFFICIAL_LOTTERY">Lotería Oficial Externa</option>
-              <option value="LIVE_LOCK">Tómbola Web Única en Vivo</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Fecha estimada sorteo</label>
-            <input
-              type="datetime-local"
-              required
-              value={drawDate}
-              onChange={(e) => setDrawDate(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-[#06090F] border border-white/15 text-xs text-white"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-slate-400 mb-1">Cuenta Bancaria</label>
-            <select
-              value={bankAccountId}
-              onChange={(e) => setBankAccountId(e.target.value)}
-              className="w-full h-10 px-3 rounded-xl bg-[#06090F] border border-white/15 text-xs text-white"
-            >
-              {banks.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.bankName} ({b.accountNumber})
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={isFeatured}
-            onChange={(e) => setIsFeatured(e.target.checked)}
-          />
-          Marcar como Rifa Destacada en la portada
-        </label>
-
-        {error && (
-          <div className="rounded-xl bg-rose-500/15 border border-rose-500/40 px-4 py-2.5 text-xs text-rose-200">
-            {error}
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={saving || uploadingMain || uploadingGallery}
-          className="w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 disabled:opacity-50 text-white font-bold text-sm cursor-pointer"
-        >
-          {saving
-            ? 'Guardando...'
-            : editingRaffle
-              ? 'Guardar Cambios de Rifa'
-              : 'Publicar Nueva Rifa Activa'}
-        </button>
       </form>
     </div>
   );

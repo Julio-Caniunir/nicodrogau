@@ -1,14 +1,70 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft, Calendar, Lock, ShieldCheck, Ticket } from 'lucide-react';
 import { Countdown } from '@/components/Countdown';
 import { PrizeGallery } from '@/components/PrizeGallery';
 import { RaffleBuyerClient } from '@/components/RaffleBuyerClient';
+import { RaffleReminderButton } from '@/components/RaffleReminderButton';
 import { getSessionPayload, sanitizeUser } from '@/lib/auth';
 import { getOccupiedNumbersForRaffle, getRaffleBySlug, getUserById } from '@/lib/db';
 import { formatCLP, formatDateCL, getDrawMethodLabel, getStatusLabel } from '@/lib/format';
+import { getLegalConfig } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const raffle = await getRaffleBySlug(slug);
+  if (!raffle) {
+    return {
+      title: 'Sorteo no encontrado',
+      robots: { index: false, follow: false },
+    };
+  }
+  const { siteUrl } = getLegalConfig();
+  const hasRealPhoto =
+    raffle.prizeImageUrl && !raffle.prizeImageUrl.includes('/logo-nicodograu');
+  const ogImage = hasRealPhoto
+    ? raffle.prizeImageUrl!.startsWith('http')
+      ? raffle.prizeImageUrl!
+      : `${siteUrl}${raffle.prizeImageUrl}`
+    : `${siteUrl}/images/og/og-nicodograu.jpg`;
+  const title = `${raffle.title} (${formatCLP(raffle.ticketPrice)})`;
+  const description = `${raffle.subtitle}. Participa en nicodograu.cl adquiriendo tu Sticker Digital Oficial con número único incluido y verificación pública SHA-256.`;
+
+  return {
+    title,
+    description,
+    alternates: {
+      canonical: `/rifa/${raffle.slug}`,
+    },
+    openGraph: {
+      type: 'website',
+      locale: 'es_CL',
+      url: `${siteUrl}/rifa/${raffle.slug}`,
+      siteName: 'nicodograu.cl',
+      title: `${title} | nicodograu.cl`,
+      description,
+      images: [
+        {
+          url: ogImage,
+          alt: raffle.title,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | nicodograu.cl`,
+      description,
+      images: [ogImage],
+    },
+  };
+}
 
 const GARAGE_GALLERY = [
   '/images/garage/studio-side-1.webp',
@@ -46,8 +102,58 @@ export default async function RaffleDetailPage({
       ? Math.min(100, Math.round((soldOrReserved / raffle.totalTickets) * 100))
       : 0;
 
+  const { siteUrl } = getLegalConfig();
+  const productImage =
+    raffle.prizeImageUrl && !raffle.prizeImageUrl.includes('/logo-nicodograu')
+      ? raffle.prizeImageUrl.startsWith('http')
+        ? raffle.prizeImageUrl
+        : `${siteUrl}${raffle.prizeImageUrl}`
+      : `${siteUrl}/images/og/og-nicodograu.jpg`;
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Inicio', item: siteUrl },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: raffle.title,
+            item: `${siteUrl}/rifa/${raffle.slug}`,
+          },
+        ],
+      },
+      {
+        '@type': 'Product',
+        name: `Sticker Digital Oficial — ${raffle.title}`,
+        description: raffle.subtitle || raffle.description,
+        image: [productImage],
+        brand: {
+          '@type': 'Brand',
+          name: 'Nico Dograu',
+        },
+        offers: {
+          '@type': 'Offer',
+          url: `${siteUrl}/rifa/${raffle.slug}`,
+          priceCurrency: 'CLP',
+          price: raffle.ticketPrice,
+          availability:
+            raffle.status === 'ACTIVE' && raffle.availableCount > 0
+              ? 'https://schema.org/InStock'
+              : 'https://schema.org/SoldOut',
+        },
+      },
+    ],
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
       {/* BARRA SUPERIOR COMPACTA */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
@@ -70,7 +176,7 @@ export default async function RaffleDetailPage({
       <section className="grid lg:grid-cols-12 gap-5 items-stretch">
         <div className="lg:col-span-7 rounded-3xl bg-[#0D1118] border border-white/10 p-3.5 sm:p-4">
           <PrizeGallery
-            mainImage={raffle.prizeImageUrl || '/images/garage/studio-side-1.webp'}
+            mainImage={raffle.prizeImageUrl || '/images/brand/logo-nicodograu.webp'}
             title={raffle.title}
             gallery={gallery}
           />
@@ -123,6 +229,15 @@ export default async function RaffleDetailPage({
             </div>
 
             <Countdown targetIso={raffle.drawDate} />
+            {raffle.status !== 'DRAWN' && (
+              <RaffleReminderButton
+                raffleSlug={raffle.slug}
+                raffleTitle={raffle.title}
+                drawDate={raffle.drawDate}
+                defaultEmail={currentUser?.email || ''}
+                defaultName={currentUser?.name || ''}
+              />
+            )}
 
             <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
               <span className="inline-flex items-center gap-1.5 text-emerald-300 font-medium">

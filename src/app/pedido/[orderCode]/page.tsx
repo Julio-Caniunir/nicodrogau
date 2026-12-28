@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getSessionPayload } from '@/lib/auth';
 import { OrderCheckoutClient } from '@/components/OrderCheckoutClient';
@@ -5,6 +6,11 @@ import { maskParticipantName } from '@/lib/crypto';
 import { getOrderByCode, listBankAccounts } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Detalle de Pedido',
+  robots: { index: false, follow: false },
+};
 
 export default async function OrderPage({
   params,

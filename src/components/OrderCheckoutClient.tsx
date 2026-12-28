@@ -632,7 +632,7 @@ export function OrderCheckoutClient({
           </a>
         )}
         <Link href="/mis-tickets" className="font-semibold text-amber-400 hover:text-amber-300">
-          Ir a Mis Tickets →
+          Ir a Mis Stickers →
         </Link>
       </div>
 

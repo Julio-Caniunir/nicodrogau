@@ -8,18 +8,11 @@ import {
   verifyPassword,
 } from '@/lib/auth';
 import { getUserByEmail } from '@/lib/db';
-
-function getClientIp(req: NextRequest): string {
-  return (
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip') ||
-    'local'
-  );
-}
+import { extractClientIp } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = getClientIp(req);
+    const ip = extractClientIp(req);
     const rate = checkLoginRateLimit(ip);
     if (!rate.allowed) {
       return NextResponse.json(

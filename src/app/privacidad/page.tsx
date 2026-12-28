@@ -4,9 +4,12 @@ import { ArrowLeft, EyeOff, Lock, ShieldCheck } from 'lucide-react';
 import { getLegalConfig } from '@/lib/legal';
 
 export const metadata: Metadata = {
-  title: 'Política de Privacidad y Protección de Datos | nicodograu.cl',
+  title: 'Política de Privacidad y Protección de Datos',
   description:
     'Cómo recopilamos, resguardamos y protegemos tus datos personales, comprobantes de transferencia y privacidad en el padrón público de nicodograu.cl.',
+  alternates: {
+    canonical: '/privacidad',
+  },
 };
 
 export default function PrivacidadPage() {

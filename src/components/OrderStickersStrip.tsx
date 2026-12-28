@@ -14,6 +14,7 @@ export function OrderStickersStrip({
   orderCode,
   tickets,
   canDownloadStickers,
+  defaultExpanded = true,
 }: {
   raffleId: string;
   raffleTitle: string;
@@ -21,9 +22,11 @@ export function OrderStickersStrip({
   orderCode: string;
   tickets: TicketRecord[];
   canDownloadStickers: boolean;
+  defaultExpanded?: boolean;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const confirmedTickets = useMemo(
@@ -130,21 +133,33 @@ export function OrderStickersStrip({
             <Sparkles className="w-3.5 h-3.5 text-[#FF7A45]" />
             <span className="text-[11px] font-semibold text-slate-300">
               {hasMultiple
-                ? `Colección de Stickers (${safeIdx + 1} de ${totalConfirmed})`
+                ? expanded
+                  ? `Colección de Stickers (${safeIdx + 1} de ${totalConfirmed})`
+                  : `${totalConfirmed} Stickers Digitales desbloqueados`
                 : 'Tu Sticker Digital Coleccionable'}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF5A1F]/15 hover:bg-[#FF5A1F]/25 border border-[#FF5A1F]/40 text-[11px] font-bold text-[#FF7A45] cursor-pointer transition-colors"
-          >
-            <Maximize2 className="w-3 h-3" />
-            Ampliar / Descargar HD
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setExpanded((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-slate-200 cursor-pointer transition-colors"
+            >
+              {expanded ? 'Ocultar vista 3D' : 'Vista 3D'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FF5A1F]/15 hover:bg-[#FF5A1F]/25 border border-[#FF5A1F]/40 text-[11px] font-bold text-[#FF7A45] cursor-pointer transition-colors"
+            >
+              <Maximize2 className="w-3 h-3" />
+              Ver / Descargar HD
+            </button>
+          </div>
         </div>
 
-        {/* Visor de UNA sola tarjeta + controles carrusel */}
+        {/* Visor de UNA sola tarjeta + controles carrusel (colapsable para ahorrar espacio) */}
+        {expanded && (
         <div className="rounded-2xl bg-[#07090E]/90 border border-white/10 p-4 sm:p-5 grid md:grid-cols-12 gap-5 items-center">
           <div className="md:col-span-6 flex flex-col items-center gap-3">
             <div className="w-full flex items-center justify-center gap-2 sm:gap-3">
@@ -256,9 +271,10 @@ export function OrderStickersStrip({
             </button>
           </div>
         </div>
+        )}
 
-        {/* Tira horizontal tipo carrusel cuando hay múltiples stickers */}
-        {hasMultiple && (
+        {/* Tira horizontal tipo carrusel cuando hay múltiples stickers o está colapsada */}
+        {(hasMultiple || !expanded) && (
           <div className="flex items-center gap-1.5 overflow-x-auto snap-x pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {confirmedSpecs.map(({ ticket, spec: itemSpec }, idx) => {
               const active = idx === safeIdx;
@@ -269,7 +285,11 @@ export function OrderStickersStrip({
                     chipRefs.current[idx] = el;
                   }}
                   type="button"
-                  onClick={() => setActiveIndex(idx)}
+                  onClick={() => {
+                    setActiveIndex(idx);
+                    if (!expanded) setModalOpen(true);
+                  }}
+                  title={expanded ? 'Seleccionar sticker' : 'Abrir sticker HD en modal'}
                   className={`snap-center shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-mono-num text-xs font-bold border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#FF5A1F] text-white border-orange-300 shadow-sm'

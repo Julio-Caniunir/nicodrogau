@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
       title: body.title,
       subtitle: body.subtitle || `Rifa oficial · ${body.totalTickets} números disponibles`,
       description: body.description || 'Participa con transferencia bancaria y verificación en línea.',
-      prizeImageUrl: body.prizeImageUrl || '/images/garage/studio-side-1.webp',
+      prizeImageUrl: body.prizeImageUrl || '/images/brand/logo-nicodograu.webp',
       galleryImages: body.galleryImages || [],
       ticketPrice: Number(body.ticketPrice),
       totalTickets: Math.min(10000, Math.max(10, Number(body.totalTickets))),
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
       status: body.status || 'ACTIVE',
       drawDate: body.drawDate,
       bankAccountId: body.bankAccountId || null,
-      drawMethod: body.drawMethod || 'PROVABLY_FAIR',
+      drawMethod: 'PROVABLY_FAIR',
       isFeatured: Boolean(body.isFeatured),
       packs,
     });

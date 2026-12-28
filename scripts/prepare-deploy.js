@@ -27,6 +27,16 @@ copyDir(path.join(process.cwd(), '.next', 'standalone'), standaloneDest);
 copyDir(path.join(process.cwd(), '.next', 'static'), path.join(standaloneDest, '.next', 'static'));
 copyDir(path.join(process.cwd(), 'public'), path.join(standaloneDest, 'public'));
 
+// Limpiar datos y subidas locales de prueba que Next.js trace pueda haber copiado
+const tracedDataDir = path.join(standaloneDest, 'data');
+if (fs.existsSync(tracedDataDir)) {
+  fs.rmSync(tracedDataDir, { recursive: true, force: true });
+}
+const tracedUploadsDir = path.join(standaloneDest, 'uploads');
+if (fs.existsSync(tracedUploadsDir)) {
+  fs.rmSync(tracedUploadsDir, { recursive: true, force: true });
+}
+
 // Asegurar carpetas de uploads vacias para produccion (no copiar subidas locales de prueba)
 fs.mkdirSync(path.join(standaloneDest, 'uploads', 'raffles'), { recursive: true });
 fs.mkdirSync(path.join(standaloneDest, 'uploads', 'receipts'), { recursive: true });
@@ -60,10 +70,33 @@ RewriteRule ^(.*)$ http://127.0.0.1:3000/$1 [P,L]
 `;
 fs.writeFileSync(path.join(deployRoot, '.htaccess'), htaccess, 'utf8');
 
-const rootServerJs = `// Entrypoint blindado para cPanel / CloudLinux (sin Prisma, UV_THREADPOOL_SIZE=1)
+const rootServerJs = `// Entrypoint blindado para cPanel / CloudLinux (UV_THREADPOOL_SIZE=1 + carga de standalone/.env)
 process.env.UV_THREADPOOL_SIZE = '1';
+const fs = require('fs');
 const path = require('path');
+
 const standaloneDir = path.join(__dirname, 'standalone');
+const envPath = path.join(standaloneDir, '.env');
+if (fs.existsSync(envPath)) {
+  const raw = fs.readFileSync(envPath, 'utf8');
+  for (const line of raw.split(/\\r?\\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq < 1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let val = trimmed.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    // Revertir escapes de dotenv-expand (ej. \\$ -> $)
+    val = val.replace(/\\\\\\$/g, '$');
+    if (process.env[key] === undefined) {
+      process.env[key] = val;
+    }
+  }
+}
+
 process.chdir(standaloneDir);
 require(path.join(standaloneDir, 'server.js'));
 `;

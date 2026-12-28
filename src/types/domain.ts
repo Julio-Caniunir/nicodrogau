@@ -136,3 +136,12 @@ export interface PublicRosterEntry {
   maskedContact: string;
   status: TicketStatus;
 }
+
+export interface RaffleReminderRecord {
+  id: string;
+  raffleId: string;
+  email: string;
+  name: string | null;
+  notifiedAt: string | null;
+  createdAt: string;
+}

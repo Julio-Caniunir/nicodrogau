@@ -39,6 +39,16 @@ h1, h2, h3, h4, .font-display {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+/* Cortina anti-flash solo durante la primera carga de la sesión antes de hidratar GraffitiPreloader */
+html.nd-intro-active body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  background: #050608;
+  pointer-events: none;
+}
+
 .studio-glow {
   box-shadow: 0 10px 36px -10px rgba(255, 90, 31, 0.45);
 }

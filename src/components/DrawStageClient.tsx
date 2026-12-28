@@ -14,6 +14,8 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
+import { Countdown } from '@/components/Countdown';
+import { RaffleReminderButton } from '@/components/RaffleReminderButton';
 import { formatDateCL, getDrawMethodLabel } from '@/lib/format';
 import type { PublicRosterEntry, RafflePublicSummary } from '@/types/domain';
 
@@ -179,6 +181,19 @@ export function DrawStageClient({
               <strong className="text-white font-mono-num">{roster.length}</strong> tickets en juego.
             </p>
           </div>
+          {raffle.status !== 'DRAWN' && (
+            <div className="w-full sm:w-[300px] rounded-2xl bg-[#07090E] border border-white/10 p-3.5 space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Cuenta regresiva · {formatDateCL(raffle.drawDate)}
+              </p>
+              <Countdown targetIso={raffle.drawDate} />
+              <RaffleReminderButton
+                raffleSlug={raffle.slug}
+                raffleTitle={raffle.title}
+                drawDate={raffle.drawDate}
+              />
+            </div>
+          )}
         </div>
 
         {/* EXPLICACION SIMPLE PARA TODO PUBLICO */}

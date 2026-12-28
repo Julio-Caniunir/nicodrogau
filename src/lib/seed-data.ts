@@ -6,6 +6,7 @@ import type {
   OrderRecord,
   RafflePackRecord,
   RaffleRecord,
+  RaffleReminderRecord,
   TicketRecord,
   UserRecord,
 } from '@/types/domain';
@@ -17,6 +18,7 @@ export interface LocalDatabaseState {
   packs: RafflePackRecord[];
   orders: OrderRecord[];
   tickets: TicketRecord[];
+  reminders?: RaffleReminderRecord[];
 }
 
 export async function buildInitialSeed(): Promise<LocalDatabaseState> {
@@ -95,6 +97,7 @@ export async function buildInitialSeed(): Promise<LocalDatabaseState> {
       packs: [],
       orders: [],
       tickets: [],
+      reminders: [],
     };
   }
 
@@ -331,5 +334,5 @@ export async function buildInitialSeed(): Promise<LocalDatabaseState> {
     },
   ];
 
-  return { users, bankAccounts, raffles, packs, orders, tickets };
+  return { users, bankAccounts, raffles, packs, orders, tickets, reminders: [] };
 }

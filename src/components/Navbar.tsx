@@ -18,11 +18,16 @@ export function Navbar({ session }: { session: SessionPayload | null }) {
     router.refresh();
   }
 
-  const navLinks = [
-    { href: '/', label: 'Sorteos' },
-    { href: '/verificar', label: 'Verificar Ticket' },
-    { href: '/mis-tickets', label: 'Mis Tickets' },
-  ];
+  const navLinks = session
+    ? [
+        { href: '/', label: 'Sorteos' },
+        { href: '/mis-tickets', label: 'Mis Stickers' },
+      ]
+    : [
+        { href: '/', label: 'Sorteos' },
+        { href: '/verificar', label: 'Verificar Ticket' },
+        { href: '/mis-tickets', label: 'Mis Stickers' },
+      ];
 
   return (
     <header className="sticky top-0 z-40 glass-panel border-b border-white/10">

@@ -4,8 +4,11 @@ import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  Bell,
   Building2,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
   CreditCard,
   ExternalLink,
@@ -57,11 +60,13 @@ export function AdminDashboardClient({
   initialRaffles,
   initialUsers,
   initialBanks,
+  initialReminderCounts = {},
 }: {
   initialOrders: OrderWithDetails[];
   initialRaffles: RafflePublicSummary[];
   initialUsers: AdminUserStat[];
   initialBanks: BankAccountRecord[];
+  initialReminderCounts?: Record<string, number>;
 }) {
   const router = useRouter();
   const [section, setSection] = useState<AdminSection>('ORDERS');
@@ -70,6 +75,10 @@ export function AdminDashboardClient({
   const [raffles, setRaffles] = useState<RafflePublicSummary[]>(initialRaffles);
   const [users] = useState<AdminUserStat[]>(initialUsers);
   const [banks, setBanks] = useState<BankAccountRecord[]>(initialBanks);
+  const [reminderCounts, setReminderCounts] =
+    useState<Record<string, number>>(initialReminderCounts);
+  const [notifyingRaffleId, setNotifyingRaffleId] = useState<string | null>(null);
+  const [busyRaffleStatusId, setBusyRaffleStatusId] = useState<string | null>(null);
 
   // Filtros de pedidos
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'ALL'>('PENDING_REVIEW');
@@ -77,11 +86,44 @@ export function AdminDashboardClient({
   const [orderSearch, setOrderSearch] = useState('');
   const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
   const [previewOrder, setPreviewOrder] = useState<OrderWithDetails | null>(null);
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Modal Crear / Editar Rifa con Imagen Principal y Galeria
   const [raffleModalOpen, setRaffleModalOpen] = useState(false);
   const [editingRaffle, setEditingRaffle] = useState<RafflePublicSummary | null>(null);
+
+  async function handleNotifyReminders(raffleId: string, raffleTitle: string) {
+    const pendingCount = reminderCounts[raffleId] || 0;
+    if (pendingCount === 0) {
+      setFeedback(`No hay correos pendientes por avisar en "${raffleTitle}".`);
+      return;
+    }
+    setNotifyingRaffleId(raffleId);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/raffles/${raffleId}/notify-reminders`, {
+        method: 'POST',
+      });
+      const data = (await res.json()) as {
+        message?: string;
+        error?: string;
+        remainingPending?: number;
+      };
+      if (!res.ok) {
+        setFeedback(data.error || 'No se pudieron enviar los correos de aviso.');
+        return;
+      }
+      setFeedback(data.message || 'Avisos enviados correctamente.');
+      if (typeof data.remainingPending === 'number') {
+        setReminderCounts((prev) => ({ ...prev, [raffleId]: data.remainingPending! }));
+      }
+    } catch {
+      setFeedback('Error de conexión al enviar los avisos.');
+    } finally {
+      setNotifyingRaffleId(null);
+    }
+  }
 
   // Auditoria de numeros por rifa
   const [auditRaffleId, setAuditRaffleId] = useState(initialRaffles[0]?.id || '');
@@ -153,6 +195,16 @@ export function AdminDashboardClient({
       );
     });
   }, [orderSearch, scopedOrders, statusFilter]);
+
+  const reviewableOrders = useMemo(
+    () => filteredOrders.filter((o) => Boolean(o.receiptUrl)),
+    [filteredOrders]
+  );
+
+  const previewIndex = useMemo(() => {
+    if (!previewOrder) return -1;
+    return reviewableOrders.findIndex((o) => o.id === previewOrder.id);
+  }, [previewOrder, reviewableOrders]);
 
   const filteredAuditNumbers = useMemo(() => {
     const q = auditSearch.trim().toLowerCase();
@@ -252,14 +304,31 @@ export function AdminDashboardClient({
   }
 
   async function handleRaffleStatusChange(raffleId: string, status: RafflePublicSummary['status']) {
-    const res = await fetch(`/api/admin/raffles/${raffleId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status }),
-    });
-    if (res.ok) {
-      setFeedback(`Estado de rifa actualizado a ${getStatusLabel(status)}.`);
+    setBusyRaffleStatusId(raffleId);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/raffles/${raffleId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setFeedback(data.error || 'No se pudo actualizar el estado de la rifa.');
+        return;
+      }
+      const effectHint =
+        status === 'PAUSED'
+          ? ' (oculta del inicio y compras en pausa)'
+          : status === 'CLOSED'
+            ? ' (movida a Ventas Cerradas · Por Sortear)'
+            : ' (visible y abierta para compras)';
+      setFeedback(`Estado actualizado a ${getStatusLabel(status)}${effectHint}.`);
       await refreshOrdersAndRaffles();
+    } catch {
+      setFeedback('Error de conexión al cambiar el estado de la rifa.');
+    } finally {
+      setBusyRaffleStatusId(null);
     }
   }
 
@@ -641,144 +710,224 @@ export function AdminDashboardClient({
                 )}
               </div>
             ) : (
-              <div className="space-y-3">
-                {filteredOrders.map((order) => (
-                  <div
-                    key={order.id}
-                    className="rounded-2xl bg-[#0D1118] border border-white/10 p-4 sm:p-5 space-y-4"
-                  >
-                    <div className="grid md:grid-cols-12 gap-4 items-start">
-                      {/* BLOQUE A: ORDEN Y RIFA */}
-                      <div className="md:col-span-4 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono-num text-xs px-2.5 py-1 rounded-lg bg-white/10 text-white font-bold">
-                            {order.orderCode}
-                          </span>
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                              order.status === 'CONFIRMED'
-                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                                : order.status === 'PENDING_REVIEW'
-                                  ? 'bg-[#FF5A1F]/20 text-[#FF8A5C] border border-[#FF5A1F]/40'
-                                  : order.status === 'AWAITING_PROOF'
-                                    ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
-                                    : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                            }`}
-                          >
-                            {getStatusLabel(order.status)}
-                          </span>
-                        </div>
-                        <p className="font-display text-sm font-bold text-white leading-snug">
-                          {order.raffle.title}
-                        </p>
-                        <p className="text-[11px] text-slate-400">
-                          {formatDateCL(order.createdAt)}
-                        </p>
-                        {order.transferReference && (
-                          <p className="text-[11px] font-mono-num text-[#FF8A5C]">
-                            Op: {order.transferReference}
-                          </p>
-                        )}
-                      </div>
+              <div className="rounded-2xl bg-[#0D1118] border border-white/10 overflow-hidden">
+                {/* Cabecera compacta solo en desktop */}
+                <div className="hidden md:grid md:grid-cols-12 gap-3 px-4 py-2.5 bg-[#080B12] border-b border-white/10 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <div className="col-span-3">Pedido / Estado</div>
+                  <div className="col-span-2">Comprador</div>
+                  <div className="col-span-3">Rifa / Tickets</div>
+                  <div className="col-span-1 text-right">Monto</div>
+                  <div className="col-span-3 text-right">Acciones</div>
+                </div>
 
-                      {/* BLOQUE B: COMPRADOR Y NUMEROS */}
-                      <div className="md:col-span-5 space-y-2">
-                        <div className="rounded-xl bg-[#07090E] border border-white/10 p-3 space-y-1 text-xs">
-                          <p className="font-bold text-white">{order.user.name}</p>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400">
-                            <span className="inline-flex items-center gap-1">
-                              <Mail className="w-3 h-3" /> {order.user.email}
-                            </span>
-                            <span className="inline-flex items-center gap-1">
-                              <Phone className="w-3 h-3" /> {order.user.phone}
-                            </span>
-                            {order.user.rut && <span>RUT: {order.user.rut}</span>}
-                          </div>
-                        </div>
+                <div className="divide-y divide-white/5">
+                  {filteredOrders.map((order) => {
+                    const isExpanded = expandedOrderId === order.id;
+                    const buyerDigits = (order.user.phone || '').replace(/[^0-9]/g, '');
+                    const waPhone =
+                      buyerDigits.length >= 8
+                        ? buyerDigits.startsWith('56')
+                          ? buyerDigits
+                          : buyerDigits.length === 9
+                            ? `56${buyerDigits}`
+                            : buyerDigits
+                        : '';
+                    const waMsg = `${String.fromCodePoint(0x1f44b)} Hola ${order.user.name}, te escribo desde nicodograu.cl por tu pedido ${order.orderCode}.`;
 
-                        {order.tickets.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {order.tickets.map((t) => (
+                    return (
+                      <div key={order.id} className="hover:bg-white/[0.02] transition-colors">
+                        <div className="p-3.5 md:px-4 md:py-3 grid md:grid-cols-12 gap-2.5 md:gap-3 md:items-center">
+                          {/* Pedido / Estado */}
+                          <div className="md:col-span-3 min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono-num text-[11px] px-2 py-0.5 rounded-md bg-white/10 text-white font-bold">
+                                {order.orderCode}
+                              </span>
                               <span
-                                key={t.id}
-                                className={`px-2 py-0.5 rounded-md font-mono-num text-xs font-bold border ${
-                                  t.status === 'CONFIRMED'
-                                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                                    : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  order.status === 'CONFIRMED'
+                                    ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                    : order.status === 'PENDING_REVIEW'
+                                      ? 'bg-[#FF5A1F]/20 text-[#FF8A5C] border border-[#FF5A1F]/40'
+                                      : order.status === 'AWAITING_PROOF'
+                                        ? 'bg-sky-500/15 text-sky-300 border border-sky-500/30'
+                                        : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
                                 }`}
                               >
-                                #{t.number}
+                                {getStatusLabel(order.status)}
                               </span>
-                            ))}
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-1 truncate">
+                              {formatDateCL(order.createdAt)}
+                              {order.transferReference ? ` · Op: ${order.transferReference}` : ''}
+                            </p>
                           </div>
-                        )}
-                      </div>
 
-                      {/* BLOQUE C: MONTO Y ACCIONES */}
-                      <div className="md:col-span-3 flex flex-col items-stretch md:items-end justify-between gap-2.5">
-                        <div className="md:text-right">
-                          <p className="font-mono-num text-xl font-bold text-[#FF7A45]">
-                            {formatCLP(order.totalAmount)}
-                          </p>
-                          <p className="text-[11px] text-slate-400">
-                            {order.ticketCount} ticket(s)
-                          </p>
-                        </div>
+                          {/* Comprador */}
+                          <div className="md:col-span-2 min-w-0">
+                            <p className="text-xs font-bold text-white truncate">{order.user.name}</p>
+                            <p className="text-[11px] text-slate-400 truncate">
+                              {order.user.phone || order.user.email}
+                            </p>
+                          </div>
 
-                        <div className="flex flex-col gap-2 w-full">
-                          {order.receiptUrl && (
+                          {/* Rifa / Cantidad */}
+                          <div className="md:col-span-3 min-w-0">
+                            <p className="text-xs font-medium text-slate-200 truncate">
+                              {order.raffle.title}
+                            </p>
                             <button
                               type="button"
-                              onClick={() => setPreviewOrder(order)}
-                              className="min-h-[38px] px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-white inline-flex items-center justify-center gap-2 cursor-pointer"
+                              onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                              className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#FF8A5C] hover:text-orange-300 cursor-pointer"
                             >
-                              {!order.receiptUrl.toLowerCase().endsWith('.pdf') ? (
-                                <img
-                                  src={order.receiptUrl}
-                                  alt="Miniatura comprobante"
-                                  className="w-5 h-5 rounded object-cover border border-white/20"
-                                />
+                              {order.ticketCount} {order.ticketCount === 1 ? 'ticket' : 'tickets'}
+                              {isExpanded ? (
+                                <ChevronUp className="w-3.5 h-3.5" />
                               ) : (
-                                <Eye className="w-4 h-4 text-[#FF7A45]" />
+                                <ChevronDown className="w-3.5 h-3.5" />
                               )}
-                              Revisar Comprobante
                             </button>
-                          )}
+                          </div>
 
-                          {(order.status === 'PENDING_REVIEW' ||
-                            order.status === 'AWAITING_PROOF') && (
-                            <div className="grid grid-cols-2 gap-1.5">
-                              {order.status === 'PENDING_REVIEW' && (
-                                <button
-                                  type="button"
-                                  disabled={busyOrderId === order.id}
-                                  onClick={() => handleConfirmOrder(order.id)}
-                                  className="min-h-[38px] px-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
-                                >
-                                  {busyOrderId === order.id ? (
-                                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                  ) : (
-                                    <Check className="w-3.5 h-3.5" />
-                                  )}
-                                  Confirmar
-                                </button>
-                              )}
+                          {/* Monto */}
+                          <div className="md:col-span-1 flex md:block items-center justify-between md:text-right">
+                            <span className="md:hidden text-[11px] text-slate-400">Monto</span>
+                            <p className="font-mono-num text-sm font-bold text-[#FF7A45]">
+                              {formatCLP(order.totalAmount)}
+                            </p>
+                          </div>
+
+                          {/* Acciones */}
+                          <div className="md:col-span-3 flex items-center md:justify-end gap-1.5 flex-nowrap shrink-0">
+                            {order.receiptUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewOrder(order)}
+                                title="Revisar comprobante"
+                                className="h-8 px-2.5 rounded-lg bg-white/5 hover:bg-white/15 border border-white/15 text-[11px] font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                {!order.receiptUrl.toLowerCase().endsWith('.pdf') ? (
+                                  <img
+                                    src={order.receiptUrl}
+                                    alt="Miniatura"
+                                    className="w-4 h-4 rounded object-cover border border-white/20"
+                                  />
+                                ) : (
+                                  <Eye className="w-3.5 h-3.5 text-[#FF7A45]" />
+                                )}
+                                <span className="md:hidden lg:inline">Ver</span>
+                              </button>
+                            )}
+
+                            {order.status === 'PENDING_REVIEW' && (
+                              <button
+                                type="button"
+                                disabled={busyOrderId === order.id}
+                                onClick={() => handleConfirmOrder(order.id)}
+                                title="Confirmar pago"
+                                className="h-8 px-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                {busyOrderId === order.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Check className="w-3.5 h-3.5" />
+                                )}
+                                <span className="md:hidden">Confirmar</span>
+                              </button>
+                            )}
+
+                            {(order.status === 'PENDING_REVIEW' ||
+                              order.status === 'AWAITING_PROOF') && (
                               <button
                                 type="button"
                                 disabled={busyOrderId === order.id}
                                 onClick={() => handleRejectOrder(order.id)}
-                                className={`${order.status === 'PENDING_REVIEW' ? '' : 'col-span-2 '}min-h-[38px] px-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 font-semibold text-xs inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50`}
+                                title={
+                                  order.status === 'PENDING_REVIEW'
+                                    ? 'Rechazar y liberar'
+                                    : 'Liberar reserva'
+                                }
+                                className="h-8 px-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 inline-flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
                               >
                                 <XCircle className="w-3.5 h-3.5" />
-                                {order.status === 'PENDING_REVIEW' ? 'Rechazar' : 'Liberar Reserva'}
+                                <span className="md:hidden text-[11px] font-semibold">
+                                  {order.status === 'PENDING_REVIEW' ? 'Rechazar' : 'Liberar'}
+                                </span>
                               </button>
-                            </div>
-                          )}
+                            )}
+                          </div>
                         </div>
+
+                        {/* Panel expandible con detalles completos y números */}
+                        {isExpanded && (
+                          <div className="px-4 pb-4 pt-2 bg-[#07090E]/70 border-t border-white/5 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                <span className="inline-flex items-center gap-1">
+                                  <Mail className="w-3 h-3 text-slate-500" /> {order.user.email}
+                                </span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Phone className="w-3 h-3 text-slate-500" /> {order.user.phone}
+                                </span>
+                                {order.user.rut && (
+                                  <span className="font-mono-num">RUT: {order.user.rut}</span>
+                                )}
+                                {order.bankAccount && (
+                                  <span className="text-slate-400">
+                                    Banco: {order.bankAccount.bankName}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {waPhone && (
+                                  <a
+                                    href={`https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(waMsg)}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="px-2.5 py-1 rounded-lg bg-[#1FA855]/20 hover:bg-[#1FA855]/35 border border-[#1FA855]/40 text-emerald-300 font-semibold"
+                                  >
+                                    WhatsApp
+                                  </a>
+                                )}
+                                <Link
+                                  href={`/pedido/${order.orderCode}`}
+                                  target="_blank"
+                                  className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 inline-flex items-center gap-1"
+                                >
+                                  Pedido <ExternalLink className="w-3 h-3 opacity-70" />
+                                </Link>
+                              </div>
+                            </div>
+
+                            {order.adminNote && (
+                              <p className="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3 py-1.5">
+                                <strong>Nota:</strong> {order.adminNote}
+                              </p>
+                            )}
+
+                            {order.tickets.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {order.tickets.map((t) => (
+                                  <span
+                                    key={t.id}
+                                    className={`px-2 py-0.5 rounded-md font-mono-num text-xs font-bold border ${
+                                      t.status === 'CONFIRMED'
+                                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                                    }`}
+                                  >
+                                    #{t.number}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  </div>
-                ))}
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
@@ -801,9 +950,13 @@ export function AdminDashboardClient({
                 >
                   <div className="md:w-52 aspect-[16/10] rounded-xl overflow-hidden bg-[#07090E] border border-white/10 shrink-0">
                     <img
-                      src={r.prizeImageUrl || '/images/garage/studio-side-1.webp'}
+                      src={r.prizeImageUrl || '/images/brand/logo-nicodograu.webp'}
                       alt={r.title}
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full ${
+                        !r.prizeImageUrl || r.prizeImageUrl.includes('/logo-nicodograu')
+                          ? 'object-contain p-4'
+                          : 'object-cover'
+                      }`}
                     />
                   </div>
 
@@ -882,27 +1035,58 @@ export function AdminDashboardClient({
                           <>
                             <button
                               type="button"
+                              disabled={r.status === 'ACTIVE' || busyRaffleStatusId === r.id}
                               onClick={() => handleRaffleStatusChange(r.id, 'ACTIVE')}
-                              className="px-2.5 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/25 cursor-pointer"
+                              title="Visible en el inicio y abierta para compras"
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                r.status === 'ACTIVE'
+                                  ? 'bg-emerald-500 text-slate-950 cursor-default'
+                                  : 'bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 cursor-pointer disabled:opacity-50'
+                              }`}
                             >
-                              Activar
+                              {r.status === 'ACTIVE' ? 'Activa' : 'Activar'}
                             </button>
                             <button
                               type="button"
+                              disabled={r.status === 'PAUSED' || busyRaffleStatusId === r.id}
                               onClick={() => handleRaffleStatusChange(r.id, 'PAUSED')}
-                              className="px-2.5 py-1.5 rounded-lg bg-white/5 text-slate-300 text-xs font-semibold hover:bg-white/10 cursor-pointer"
+                              title="Oculta del inicio y compras en pausa"
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                r.status === 'PAUSED'
+                                  ? 'bg-slate-200 text-slate-950 cursor-default'
+                                  : 'bg-white/5 text-slate-300 hover:bg-white/15 cursor-pointer disabled:opacity-50'
+                              }`}
                             >
-                              Pausar
+                              {r.status === 'PAUSED' ? 'Pausada' : 'Pausar'}
                             </button>
                             <button
                               type="button"
+                              disabled={r.status === 'CLOSED' || busyRaffleStatusId === r.id}
                               onClick={() => handleRaffleStatusChange(r.id, 'CLOSED')}
-                              className="px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-300 text-xs font-semibold hover:bg-amber-500/25 cursor-pointer"
+                              title="Cierra ventas y la mueve a Ventas Cerradas · Por Sortear"
+                              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                r.status === 'CLOSED'
+                                  ? 'bg-amber-400 text-slate-950 cursor-default'
+                                  : 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 cursor-pointer disabled:opacity-50'
+                              }`}
                             >
-                              Cerrar Ventas
+                              {r.status === 'CLOSED' ? 'Cerrada' : 'Cerrar Ventas'}
                             </button>
                           </>
                         )}
+                        <button
+                          type="button"
+                          disabled={notifyingRaffleId === r.id}
+                          onClick={() => handleNotifyReminders(r.id, r.title)}
+                          className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 text-sky-300 text-xs font-semibold hover:bg-sky-500/25 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                        >
+                          {notifyingRaffleId === r.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Bell className="w-3.5 h-3.5" />
+                          )}
+                          Avisar ({reminderCounts[r.id] || 0})
+                        </button>
                       </div>
 
                       <Link
@@ -1219,6 +1403,25 @@ export function AdminDashboardClient({
       <ReceiptReviewModal
         order={previewOrder}
         busy={Boolean(previewOrder && busyOrderId === previewOrder.id)}
+        currentIndex={previewIndex >= 0 ? previewIndex : undefined}
+        totalCount={reviewableOrders.length}
+        onPrev={
+          reviewableOrders.length > 1 && previewIndex >= 0
+            ? () => {
+                const nextIdx =
+                  (previewIndex - 1 + reviewableOrders.length) % reviewableOrders.length;
+                setPreviewOrder(reviewableOrders[nextIdx]);
+              }
+            : undefined
+        }
+        onNext={
+          reviewableOrders.length > 1 && previewIndex >= 0
+            ? () => {
+                const nextIdx = (previewIndex + 1) % reviewableOrders.length;
+                setPreviewOrder(reviewableOrders[nextIdx]);
+              }
+            : undefined
+        }
         onClose={() => setPreviewOrder(null)}
         onConfirm={handleConfirmOrder}
         onReject={handleRejectOrder}

@@ -55,7 +55,7 @@ export async function PATCH(
       isFeatured: boolean;
     }>;
 
-    const raffle = await updateRaffle(id, body);
+    const raffle = await updateRaffle(id, { ...body, drawMethod: 'PROVABLY_FAIR' });
     return NextResponse.json({ raffle });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'No se pudo actualizar la rifa.';

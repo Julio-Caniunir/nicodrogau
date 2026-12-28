@@ -193,9 +193,8 @@ export function DigitalStickerModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full ${
-          focusMode ? 'max-w-2xl' : 'max-w-4xl'
-        } rounded-3xl bg-[#0C1018] border border-white/15 overflow-hidden shadow-2xl my-auto transition-all`}
+        className={`w-full ${focusMode ? 'max-w-2xl' : 'max-w-4xl'
+          } rounded-3xl bg-[#0C1018] border border-white/15 overflow-hidden shadow-2xl my-auto transition-all`}
       >
         {/* Cabecera */}
         <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 bg-[#0E131D] border-b border-white/10">
@@ -242,16 +241,14 @@ export function DigitalStickerModal({
 
         {/* Vista previa + Navegación */}
         <div
-          className={`p-4 sm:p-6 bg-[#07090E] ${
-            focusMode
-              ? 'flex flex-col items-center justify-center gap-4 py-6 sm:py-8'
-              : 'grid md:grid-cols-12 gap-6 items-center'
-          }`}
+          className={`p-4 sm:p-6 bg-[#07090E] ${focusMode
+            ? 'flex flex-col items-center justify-center gap-4 py-6 sm:py-8'
+            : 'grid md:grid-cols-12 gap-6 items-center'
+            }`}
         >
           <div
-            className={`${
-              focusMode ? 'w-full' : 'md:col-span-7'
-            } flex flex-col items-center gap-3`}
+            className={`${focusMode ? 'w-full' : 'md:col-span-7'
+              } flex flex-col items-center gap-3`}
           >
             <div className="w-full flex items-center justify-center gap-2 sm:gap-3">
               {ticketNumbers.length > 1 && (
@@ -317,90 +314,90 @@ export function DigitalStickerModal({
           </div>
 
           {!focusMode && (
-          <div className="md:col-span-5 space-y-4">
-            <div className="rounded-2xl bg-[#0C1018] border border-white/10 p-4 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Rareza</span>
-                <span
-                  className="font-mono-num font-bold px-2.5 py-0.5 rounded-full"
-                  style={{
-                    backgroundColor: spec.rarity.accentSoft,
-                    color: spec.rarity.textAccent,
-                  }}
-                >
-                  {spec.rarity.label} ({spec.rarity.chanceLabel})
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Edición</span>
-                <span className="font-semibold text-white">
-                  {spec.rarity.editionName} · {HOLO_FINISH_BY_RARITY[spec.rarity.id] || 'Holo'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Moto / Maniobra</span>
-                <span className="font-semibold text-white">{spec.moto.model.label}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Pintura / Serie</span>
-                <span className="font-semibold text-white">{spec.moto.colorway.label}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Acabado / Estela</span>
-                <span className="font-semibold text-white">{spec.moto.aura.label}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">Serial Único</span>
-                <span className="font-mono-num font-bold text-[#FF7A45]">{spec.serialCode}</span>
-              </div>
-            </div>
-
-            {ticketNumbers.length > 1 && (
-              <div className="space-y-1.5">
-                <p className="text-[11px] text-slate-400">
-                  Carrusel de stickers ({safeIdx + 1}/{ticketNumbers.length}):
-                </p>
-                <div className="flex items-center gap-1.5 overflow-x-auto snap-x pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  {ticketNumbers.map((num, idx) => (
-                    <button
-                      key={num}
-                      ref={(el) => {
-                        chipRefs.current[idx] = el;
-                      }}
-                      type="button"
-                      onClick={() => setIndex(idx)}
-                      className={`snap-center shrink-0 px-2.5 py-1 rounded-lg font-mono-num text-xs font-bold border cursor-pointer transition-colors ${idx === safeIdx
-                        ? 'bg-[#FF5A1F] text-white border-orange-300'
-                        : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/25'
-                        }`}
-                    >
-                      #{num}
-                    </button>
-                  ))}
+            <div className="md:col-span-5 space-y-4">
+              <div className="rounded-2xl bg-[#0C1018] border border-white/10 p-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">Rareza</span>
+                  <span
+                    className="font-mono-num font-bold px-2.5 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: spec.rarity.accentSoft,
+                      color: spec.rarity.textAccent,
+                    }}
+                  >
+                    {spec.rarity.label} ({spec.rarity.chanceLabel})
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">Edición</span>
+                  <span className="font-semibold text-white">
+                    {spec.rarity.editionName} · {HOLO_FINISH_BY_RARITY[spec.rarity.id] || 'Holo'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">Moto / Maniobra</span>
+                  <span className="font-semibold text-white">{spec.moto.model.label}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">Pintura / Serie</span>
+                  <span className="font-semibold text-white">{spec.moto.colorway.label}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">Acabado / Estela</span>
+                  <span className="font-semibold text-white">{spec.moto.aura.label}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-400">Serial Único</span>
+                  <span className="font-mono-num font-bold text-[#FF7A45]">{spec.serialCode}</span>
                 </div>
               </div>
-            )}
 
-            <div className="space-y-2 pt-1">
-              <button
-                type="button"
-                onClick={handleDownloadPng}
-                disabled={downloadingPng}
-                className="w-full min-h-[46px] px-4 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 text-white font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap studio-glow cursor-pointer"
-              >
-                <Download className="w-4 h-4 shrink-0" />
-                {downloadingPng ? 'Generando PNG HD...' : 'Descargar Sticker PNG (HD)'}
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadSvg}
-                className="w-full min-h-[40px] px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold text-xs inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
-              >
-                <FileCode2 className="w-4 h-4 text-slate-400 shrink-0" />
-                Descargar Vector SVG
-              </button>
+              {ticketNumbers.length > 1 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] text-slate-400">
+                    Carrusel de stickers ({safeIdx + 1}/{ticketNumbers.length}):
+                  </p>
+                  <div className="flex items-center gap-1.5 overflow-x-auto snap-x pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {ticketNumbers.map((num, idx) => (
+                      <button
+                        key={num}
+                        ref={(el) => {
+                          chipRefs.current[idx] = el;
+                        }}
+                        type="button"
+                        onClick={() => setIndex(idx)}
+                        className={`snap-center shrink-0 px-2.5 py-1 rounded-lg font-mono-num text-xs font-bold border cursor-pointer transition-colors ${idx === safeIdx
+                          ? 'bg-[#FF5A1F] text-white border-orange-300'
+                          : 'bg-white/5 text-slate-300 border-white/10 hover:border-white/25'
+                          }`}
+                      >
+                        #{num}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleDownloadPng}
+                  disabled={downloadingPng}
+                  className="w-full min-h-[46px] px-4 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 text-white font-bold text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap studio-glow cursor-pointer"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  {downloadingPng ? 'Generando PNG HD...' : 'Descargar Sticker PNG (HD)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadSvg}
+                  className="w-full min-h-[40px] px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 font-semibold text-xs inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                >
+                  <FileCode2 className="w-4 h-4 text-slate-400 shrink-0" />
+                  Descargar Vector SVG
+                </button>
+              </div>
             </div>
-          </div>
           )}
         </div>
       </div>

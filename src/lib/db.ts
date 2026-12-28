@@ -24,6 +24,7 @@ import type {
   RafflePackRecord,
   RafflePublicSummary,
   RaffleRecord,
+  RaffleReminderRecord,
   RaffleSelectionMode,
   RaffleStatus,
   SafeUser,
@@ -646,7 +647,8 @@ export async function createRaffle(input: {
         .filter(Boolean)
     )
   );
-  const mainImg = input.prizeImageUrl?.trim() || cleanGallery[0] || '/images/garage/studio-side-1.webp';
+  const mainImg =
+    input.prizeImageUrl?.trim() || cleanGallery[0] || '/images/brand/logo-nicodograu.webp';
 
   const newRaffle: RaffleRecord = {
     id: raffleId,
@@ -1021,7 +1023,7 @@ export async function createOrderAndReserveTickets(input: {
         ).length;
         if (unpaidCount >= 3) {
           throw new Error(
-            'Ya tienes 3 reservas pendientes sin comprobante. Sube tu comprobante en Mis Tickets o espera a que expiren antes de apartar más.'
+            'Ya tienes 3 reservas pendientes sin comprobante. Sube tu comprobante en Mis Stickers o espera a que expiren antes de apartar más.'
           );
         }
       }
@@ -1203,7 +1205,7 @@ export async function createOrderAndReserveTickets(input: {
       );
       if (Number(pendingRows[0]?.cnt || 0) >= 3) {
         throw new Error(
-          'Ya tienes 3 reservas pendientes sin comprobante. Sube tu comprobante en Mis Tickets o espera a que expiren antes de apartar más.'
+          'Ya tienes 3 reservas pendientes sin comprobante. Sube tu comprobante en Mis Stickers o espera a que expiren antes de apartar más.'
         );
       }
     }
@@ -1609,6 +1611,7 @@ export async function confirmOrderByAdmin(
   }
 }
 
+
 export async function rejectOrderByAdmin(
   orderId: string,
   adminId: string,
@@ -1667,6 +1670,7 @@ export async function rejectOrderByAdmin(
     conn.release();
   }
 }
+
 
 export async function getUserOrdersAndTickets(userId: string): Promise<OrderWithDetails[]> {
   await releaseExpiredOrders();
@@ -1992,4 +1996,144 @@ export async function executeRaffleDraw(input: {
   } finally {
     conn.release();
   }
+}
+
+export async function addRaffleReminder(input: {
+  raffleId: string;
+  email: string;
+  name?: string | null;
+}): Promise<{ reminder: RaffleReminderRecord; alreadySubscribed: boolean }> {
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanName = input.name?.trim() || null;
+  const now = new Date().toISOString();
+
+  if (!isMysqlConfigured()) {
+    return withLocalDbWrite((state) => {
+      if (!state.reminders) state.reminders = [];
+      const existing = state.reminders.find(
+        (r) => r.raffleId === input.raffleId && r.email === cleanEmail
+      );
+      if (existing) {
+        if (cleanName && !existing.name) existing.name = cleanName;
+        return { reminder: existing, alreadySubscribed: true };
+      }
+      const created: RaffleReminderRecord = {
+        id: crypto.randomUUID(),
+        raffleId: input.raffleId,
+        email: cleanEmail,
+        name: cleanName,
+        notifiedAt: null,
+        createdAt: now,
+      };
+      state.reminders.push(created);
+      return { reminder: created, alreadySubscribed: false };
+    });
+  }
+
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [existingRows] = await pool.query<mysql.RowDataPacket[]>(
+    'SELECT * FROM raffle_reminders WHERE raffle_id = ? AND email = ? LIMIT 1',
+    [input.raffleId, cleanEmail]
+  );
+  if (existingRows[0]) {
+    const r = existingRows[0];
+    return {
+      alreadySubscribed: true,
+      reminder: {
+        id: String(r.id),
+        raffleId: String(r.raffle_id),
+        email: String(r.email),
+        name: r.name ? String(r.name) : null,
+        notifiedAt: toIsoOrNull(r.notified_at),
+        createdAt: toIso(r.created_at),
+      },
+    };
+  }
+
+  const id = crypto.randomUUID();
+  await pool.execute(
+    'INSERT INTO raffle_reminders (id, raffle_id, email, name, created_at) VALUES (?, ?, ?, ?, ?)',
+    [id, input.raffleId, cleanEmail, cleanName, now]
+  );
+  return {
+    alreadySubscribed: false,
+    reminder: {
+      id,
+      raffleId: input.raffleId,
+      email: cleanEmail,
+      name: cleanName,
+      notifiedAt: null,
+      createdAt: now,
+    },
+  };
+}
+
+export async function listPendingRaffleReminders(
+  raffleId: string
+): Promise<RaffleReminderRecord[]> {
+  if (!isMysqlConfigured()) {
+    return withLocalDbRead((state) =>
+      (state.reminders || []).filter((r) => r.raffleId === raffleId && !r.notifiedAt)
+    );
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    'SELECT * FROM raffle_reminders WHERE raffle_id = ? AND notified_at IS NULL ORDER BY created_at ASC',
+    [raffleId]
+  );
+  return rows.map((r) => ({
+    id: String(r.id),
+    raffleId: String(r.raffle_id),
+    email: String(r.email),
+    name: r.name ? String(r.name) : null,
+    notifiedAt: toIsoOrNull(r.notified_at),
+    createdAt: toIso(r.created_at),
+  }));
+}
+
+export async function getReminderCountsByRaffle(): Promise<Record<string, number>> {
+  if (!isMysqlConfigured()) {
+    return withLocalDbRead((state) => {
+      const counts: Record<string, number> = {};
+      for (const r of state.reminders || []) {
+        if (!r.notifiedAt) {
+          counts[r.raffleId] = (counts[r.raffleId] || 0) + 1;
+        }
+      }
+      return counts;
+    });
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const [rows] = await pool.query<mysql.RowDataPacket[]>(
+    'SELECT raffle_id, COUNT(*) AS cnt FROM raffle_reminders WHERE notified_at IS NULL GROUP BY raffle_id'
+  );
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    counts[String(row.raffle_id)] = Number(row.cnt);
+  }
+  return counts;
+}
+
+export async function markRaffleRemindersNotified(ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const now = new Date().toISOString();
+  if (!isMysqlConfigured()) {
+    await withLocalDbWrite((state) => {
+      const set = new Set(ids);
+      for (const r of state.reminders || []) {
+        if (set.has(r.id)) r.notifiedAt = now;
+      }
+    });
+    return;
+  }
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const placeholders = ids.map(() => '?').join(',');
+  await pool.execute(
+    `UPDATE raffle_reminders SET notified_at = ? WHERE id IN (${placeholders})`,
+    [now, ...ids]
+  );
 }

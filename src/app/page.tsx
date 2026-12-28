@@ -14,6 +14,7 @@ import {
 import { Countdown } from '@/components/Countdown';
 import { PrizeGallery } from '@/components/PrizeGallery';
 import { RaffleCard } from '@/components/RaffleCard';
+import { RaffleReminderButton } from '@/components/RaffleReminderButton';
 import { listRaffles } from '@/lib/db';
 import { formatCLP, formatDateCL, getDrawMethodLabel } from '@/lib/format';
 
@@ -21,17 +22,59 @@ export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
   const raffles = await listRaffles(false);
+  const activeRaffles = raffles.filter((r) => r.status === 'ACTIVE');
   const featured =
-    raffles.find((r) => r.isFeatured && r.status === 'ACTIVE') ||
-    raffles.find((r) => r.status === 'ACTIVE') ||
-    raffles[0] ||
-    null;
+    activeRaffles.find((r) => r.isFeatured) || activeRaffles[0] || null;
 
-  const activeOthers = raffles.filter((r) => r.id !== featured?.id && r.status !== 'DRAWN');
+  const activeOthers = activeRaffles.filter((r) => r.id !== featured?.id);
+  const closedRaffles = raffles.filter((r) => r.status === 'CLOSED');
   const drawnRaffles = raffles.filter((r) => r.status === 'DRAWN');
+
+  const faqJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: '¿Cómo garantizan que el sorteo no se manipula?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Antes de sortear, el padrón oficial de participantes confirmados es público y se sella con una huella SHA-256. El sistema utiliza Sobre Sellado (Provably Fair) mezclando un código secreto previo con un pulso público externo (drand.sh). Cada rifa solo puede sortearse una vez.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: '¿Qué pasa si transfiero y aún dice "Por Confirmar"?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Una vez subes tu comprobante, tus números quedan protegidos y nadie más puede tomarlos mientras el equipo valida la cartola bancaria.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: '¿Cuánto tiempo tengo para transferir después de reservar?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'Cada rifa indica su plazo de reserva (por defecto 30 minutos). Si vence el reloj sin subir comprobante, los números se liberan automáticamente.',
+        },
+      },
+      {
+        '@type': 'Question',
+        name: '¿Cómo reviso mis números después?',
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: 'En Mis Stickers con tu cuenta iniciada o en el Verificador Público (/verificar) ingresando tu código de orden, correo, RUT o número.',
+        },
+      },
+    ],
+  };
 
   return (
     <div className="relative overflow-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
+      />
       {/* Resplandor calido LED naranja/rojo estilo estudio */}
       <div
         aria-hidden="true"
@@ -242,6 +285,13 @@ export default async function HomePage() {
                     </span>
                   </div>
                   <Countdown targetIso={featured.drawDate} />
+                  {featured.status !== 'DRAWN' && (
+                    <RaffleReminderButton
+                      raffleSlug={featured.slug}
+                      raffleTitle={featured.title}
+                      drawDate={featured.drawDate}
+                    />
+                  )}
                   <p className="text-[11px] text-slate-400 pt-0.5">
                     Método: <span className="text-slate-200">{getDrawMethodLabel(featured.drawMethod)}</span>
                   </p>
@@ -304,12 +354,32 @@ export default async function HomePage() {
           </Link>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {featured && featured.status !== 'DRAWN' && <RaffleCard raffle={featured} />}
-          {activeOthers.map((r) => (
-            <RaffleCard key={r.id} raffle={r} />
-          ))}
-        </div>
+        {featured || activeOthers.length > 0 ? (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {featured && <RaffleCard raffle={featured} />}
+            {activeOthers.map((r) => (
+              <RaffleCard key={r.id} raffle={r} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-[#0D1118] border border-white/10 p-8 text-center text-sm text-slate-400">
+            No hay sorteos abiertos en este momento. Vuelve pronto o revisa el verificador.
+          </div>
+        )}
+
+        {closedRaffles.length > 0 && (
+          <div className="pt-8 space-y-4">
+            <h3 className="font-display text-xl font-bold text-white flex items-center gap-2">
+              <Clock className="w-5 h-5 text-amber-400" />
+              Ventas Cerradas · Por Sortear
+            </h3>
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {closedRaffles.map((r) => (
+                <RaffleCard key={r.id} raffle={r} />
+              ))}
+            </div>
+          </div>
+        )}
 
         {drawnRaffles.length > 0 && (
           <div className="pt-8 space-y-4">
@@ -536,7 +606,7 @@ export default async function HomePage() {
               <li className="flex items-start gap-2.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                 <span>
-                  <strong>Sobre Sellado + Semilla Externa:</strong> el sistema compromete su código secreto previo y lo mezcla con un pulso público externo (o Lotería Oficial) al sortear.
+                  <strong>Sobre Sellado + Semilla Externa:</strong> el sistema compromete su código secreto previo y lo mezcla con un pulso público externo (drand.sh) al sortear.
                 </span>
               </li>
               <li className="flex items-start gap-2.5">
@@ -575,7 +645,7 @@ export default async function HomePage() {
               <p className="mt-1 text-slate-400">
                 En{' '}
                 <Link href="/mis-tickets" className="text-[#FF7A45] underline">
-                  Mis Tickets
+                  Mis Stickers
                 </Link>{' '}
                 con tu cuenta o en el{' '}
                 <Link href="/verificar" className="text-[#FF7A45] underline">

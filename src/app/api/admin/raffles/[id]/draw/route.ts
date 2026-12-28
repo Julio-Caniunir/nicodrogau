@@ -1,7 +1,15 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionPayload } from '@/lib/auth';
-import { executeRaffleDraw, getRaffleById } from '@/lib/db';
+import {
+  executeRaffleDraw,
+  getRaffleById,
+  listPendingRaffleReminders,
+  markRaffleRemindersNotified,
+} from '@/lib/db';
+import { formatDateCL } from '@/lib/format';
+import { getLegalConfig } from '@/lib/legal';
+import { buildRaffleReminderEmail, isMailConfigured, sendMail } from '@/lib/mailer';
 
 async function fetchDrandBeacon(): Promise<{ seed: string; source: string } | null> {
   try {
@@ -69,7 +77,42 @@ export async function POST(
       externalSource,
     });
 
-    return NextResponse.json({ raffle: drawnRaffle });
+    // Notificar en segundo plano a suscriptores sin bloquear la respuesta del sorteo
+    let remindersSent = 0;
+    if (isMailConfigured() && drawnRaffle.winnerNumber) {
+      try {
+        const pending = await listPendingRaffleReminders(id);
+        if (pending.length > 0) {
+          const { siteUrl } = getLegalConfig();
+          const sentIds: string[] = [];
+          for (const sub of pending) {
+            const tpl = buildRaffleReminderEmail({
+              kind: 'drawn',
+              raffleTitle: drawnRaffle.title,
+              raffleUrl: `${siteUrl}/sorteo/${drawnRaffle.slug}`,
+              drawDateLabel: formatDateCL(drawnRaffle.drawDate),
+              winnerNumber: drawnRaffle.winnerNumber,
+              recipientName: sub.name,
+            });
+            const res = await sendMail({
+              to: sub.email,
+              subject: tpl.subject,
+              html: tpl.html,
+              text: tpl.text,
+            });
+            if (res.sent) sentIds.push(sub.id);
+          }
+          if (sentIds.length > 0) {
+            await markRaffleRemindersNotified(sentIds);
+            remindersSent = sentIds.length;
+          }
+        }
+      } catch (mailErr) {
+        console.error('[draw] Error enviando recordatorios:', mailErr);
+      }
+    }
+
+    return NextResponse.json({ raffle: drawnRaffle, remindersSent });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'No se pudo ejecutar el sorteo.';
     return NextResponse.json({ error: message }, { status: 400 });

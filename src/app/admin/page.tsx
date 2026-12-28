@@ -1,9 +1,21 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { AdminDashboardClient } from '@/components/AdminDashboardClient';
 import { getSessionPayload } from '@/lib/auth';
-import { listBankAccounts, listOrders, listRaffles, listUsersWithStats } from '@/lib/db';
+import {
+  getReminderCountsByRaffle,
+  listBankAccounts,
+  listOrders,
+  listRaffles,
+  listUsersWithStats,
+} from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
+
+export const metadata: Metadata = {
+  title: 'Panel Administrador',
+  robots: { index: false, follow: false },
+};
 
 export default async function AdminPage() {
   const session = await getSessionPayload();
@@ -11,11 +23,12 @@ export default async function AdminPage() {
     redirect('/ingresar');
   }
 
-  const [orders, raffles, users, banks] = await Promise.all([
+  const [orders, raffles, users, banks, reminderCounts] = await Promise.all([
     listOrders({ status: 'ALL' }),
     listRaffles(true),
     listUsersWithStats(),
     listBankAccounts(),
+    getReminderCountsByRaffle(),
   ]);
 
   return (
@@ -25,6 +38,7 @@ export default async function AdminPage() {
         initialRaffles={raffles}
         initialUsers={users}
         initialBanks={banks}
+        initialReminderCounts={reminderCounts}
       />
     </div>
   );

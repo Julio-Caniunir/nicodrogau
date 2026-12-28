@@ -4,9 +4,12 @@ import { ArrowLeft, FileText, Scale, ShieldCheck, Ticket } from 'lucide-react';
 import { buildWhatsAppSupportLink, getLegalConfig } from '@/lib/legal';
 
 export const metadata: Metadata = {
-  title: 'Bases del Sorteo y Términos del Servicio | nicodograu.cl',
+  title: 'Bases del Sorteo y Términos del Servicio',
   description:
     'Términos del servicio, adquisición de Sticker Digital Oficial con número de participación, validación por transferencia bancaria y bases legales del sorteo en nicodograu.cl.',
+  alternates: {
+    canonical: '/bases',
+  },
 };
 
 export default function BasesPage() {
