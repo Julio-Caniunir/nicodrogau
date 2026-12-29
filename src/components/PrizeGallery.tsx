@@ -86,12 +86,21 @@ export function PrizeGallery({
         }}
         className={`group relative overflow-hidden bg-[#07090E] ${
           variant === 'featured'
-            ? 'flex-1 min-h-[280px] sm:min-h-[360px] rounded-2xl lg:rounded-none lg:rounded-tl-3xl border border-white/10 lg:border-0'
-            : 'rounded-2xl border border-white/10 aspect-[16/10]'
+            ? 'aspect-[16/10] sm:min-h-[360px] lg:aspect-auto lg:h-[460px] max-h-[520px] rounded-2xl lg:rounded-none lg:rounded-tl-3xl border border-white/10 lg:border-0'
+            : 'rounded-2xl border border-white/10 aspect-[16/10] max-h-[520px]'
         }`}
       >
-        {/* Fondo ambientado (solo para imágenes) */}
-        {!activeIsVideo && (
+        {/* Fondo ambientado */}
+        {activeIsVideo ? (
+          <video
+            src={activeSrc}
+            muted
+            playsInline
+            preload="metadata"
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-30 pointer-events-none"
+          />
+        ) : (
           <img
             src={activeSrc}
             alt=""
@@ -100,16 +109,18 @@ export function PrizeGallery({
           />
         )}
 
-        {/* Video o imagen completa sin cortes */}
+        {/* Video (vertical 9:16 contenido y centrado) o imagen completa sin cortes */}
         {activeIsVideo ? (
-          <video
-            key={activeSrc}
-            src={activeSrc}
-            controls
-            playsInline
-            preload="metadata"
-            className="relative z-10 w-full h-full object-contain bg-black"
-          />
+          <div className="relative z-10 w-full h-full flex items-center justify-center p-2 sm:p-3">
+            <video
+              key={activeSrc}
+              src={activeSrc}
+              controls
+              playsInline
+              preload="metadata"
+              className="max-w-full max-h-full w-auto h-auto rounded-xl bg-black object-contain shadow-2xl"
+            />
+          </div>
         ) : (
           <button
             type="button"
@@ -153,8 +164,12 @@ export function PrizeGallery({
           </>
         )}
 
-        {/* Badges inferiores */}
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex items-center justify-between gap-2">
+        {/* Badges inferiores (en video se elevan/ocultan para no tapar controles nativos) */}
+        <div
+          className={`pointer-events-none absolute inset-x-3 z-20 flex items-center justify-between gap-2 ${
+            activeIsVideo ? 'top-3' : 'bottom-3'
+          }`}
+        >
           <button
             type="button"
             onClick={openLightbox}
@@ -301,7 +316,7 @@ export function PrizeGallery({
                 autoPlay
                 playsInline
                 preload="metadata"
-                className="max-w-full max-h-[75dvh] rounded-xl bg-black shadow-2xl"
+                className="w-auto h-auto max-w-full max-h-[72dvh] rounded-xl bg-black object-contain shadow-2xl"
               />
             ) : (
               <ZoomableReceiptViewer

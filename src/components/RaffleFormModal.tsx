@@ -1,7 +1,19 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Film, ImagePlus, Loader2, Play, ShieldCheck, Star, Trash2, Upload, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  Film,
+  ImagePlus,
+  Loader2,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Star,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { MaterialDateTimePicker } from '@/components/MaterialDateTimePicker';
 import { optimizeMediaFile } from '@/lib/client-media-compress';
 import {
@@ -16,6 +28,124 @@ import type {
   RafflePublicSummary,
   RaffleSelectionMode,
 } from '@/types/domain';
+
+const DEFAULT_PRIZE_IMAGE = '/images/brand/logo-nicodograu.webp';
+
+interface RaffleDraftData {
+  title: string;
+  subtitle: string;
+  description: string;
+  prizeImageUrl: string;
+  galleryImages: string[];
+  ticketPrice: number;
+  totalTickets: number;
+  selectionMode: RaffleSelectionMode;
+  reservationMinutes: number;
+  startsAt: string;
+  drawDate: string;
+  bankAccountId: string;
+  isFeatured: boolean;
+  savedAt: string;
+}
+
+function getDraftKey(raffleId?: string | null): string {
+  return raffleId ? `nicodograu:raffle-draft:${raffleId}` : 'nicodograu:raffle-draft:new';
+}
+
+function readDraft(key: string): RaffleDraftData | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<RaffleDraftData>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.savedAt) return null;
+    return {
+      title: typeof parsed.title === 'string' ? parsed.title : '',
+      subtitle: typeof parsed.subtitle === 'string' ? parsed.subtitle : '',
+      description: typeof parsed.description === 'string' ? parsed.description : '',
+      prizeImageUrl:
+        typeof parsed.prizeImageUrl === 'string' && parsed.prizeImageUrl
+          ? parsed.prizeImageUrl
+          : DEFAULT_PRIZE_IMAGE,
+      galleryImages: Array.isArray(parsed.galleryImages)
+        ? parsed.galleryImages.filter((u): u is string => typeof u === 'string' && u.length > 0)
+        : [],
+      ticketPrice: Number.isFinite(Number(parsed.ticketPrice)) ? Number(parsed.ticketPrice) : 5000,
+      totalTickets: Number.isFinite(Number(parsed.totalTickets)) ? Number(parsed.totalTickets) : 1000,
+      selectionMode:
+        parsed.selectionMode === 'RANDOM' ||
+        parsed.selectionMode === 'MANUAL' ||
+        parsed.selectionMode === 'BOTH'
+          ? parsed.selectionMode
+          : 'BOTH',
+      reservationMinutes: Number.isFinite(Number(parsed.reservationMinutes))
+        ? Number(parsed.reservationMinutes)
+        : 15,
+      startsAt: typeof parsed.startsAt === 'string' ? parsed.startsAt : '',
+      drawDate: typeof parsed.drawDate === 'string' ? parsed.drawDate : '',
+      bankAccountId: typeof parsed.bankAccountId === 'string' ? parsed.bankAccountId : '',
+      isFeatured: Boolean(parsed.isFeatured),
+      savedAt: parsed.savedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(key: string, data: RaffleDraftData): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    // localStorage lleno o deshabilitado: ignorar sin bloquear el formulario
+  }
+}
+
+function clearDraft(key: string): void {
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // ignorar
+  }
+}
+
+function hasMeaningfulContent(draft: Omit<RaffleDraftData, 'savedAt'>): boolean {
+  return Boolean(
+    draft.title.trim() ||
+      draft.subtitle.trim() ||
+      draft.description.trim() ||
+      draft.galleryImages.length > 0 ||
+      (draft.prizeImageUrl && draft.prizeImageUrl !== DEFAULT_PRIZE_IMAGE) ||
+      draft.startsAt
+  );
+}
+
+function serializeComparable(d: Omit<RaffleDraftData, 'savedAt'>): string {
+  return JSON.stringify({
+    title: d.title,
+    subtitle: d.subtitle,
+    description: d.description,
+    prizeImageUrl: d.prizeImageUrl,
+    galleryImages: d.galleryImages,
+    ticketPrice: d.ticketPrice,
+    totalTickets: d.totalTickets,
+    selectionMode: d.selectionMode,
+    reservationMinutes: d.reservationMinutes,
+    startsAt: d.startsAt,
+    drawDate: d.drawDate,
+    bankAccountId: d.bankAccountId,
+    isFeatured: d.isFeatured,
+  });
+}
+
+function formatDraftTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString('es-CL', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
 
 export function RaffleFormModal({
   open,
@@ -33,7 +163,7 @@ export function RaffleFormModal({
   const [title, setTitle] = useState('');
   const [subtitle, setSubtitle] = useState('');
   const [description, setDescription] = useState('');
-  const [prizeImageUrl, setPrizeImageUrl] = useState('/images/brand/logo-nicodograu.webp');
+  const [prizeImageUrl, setPrizeImageUrl] = useState(DEFAULT_PRIZE_IMAGE);
   const [galleryImages, setGalleryImages] = useState<string[]>([]);
   const [ticketPrice, setTicketPrice] = useState(5000);
   const [totalTickets, setTotalTickets] = useState(1000);
@@ -51,48 +181,282 @@ export function RaffleFormModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [pendingEditDraft, setPendingEditDraft] = useState<RaffleDraftData | null>(null);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const [backdropPulse, setBackdropPulse] = useState(false);
+  const initializedRef = useRef(false);
+  const baseSnapshotRef = useRef('');
+
+  const draftKey = useMemo(() => getDraftKey(editingRaffle?.id), [editingRaffle?.id]);
+
+  function getDefaultNewValues() {
+    return {
+      title: '',
+      subtitle: '',
+      description: '',
+      prizeImageUrl: DEFAULT_PRIZE_IMAGE,
+      galleryImages: [] as string[],
+      ticketPrice: 5000,
+      totalTickets: 1000,
+      selectionMode: 'BOTH' as RaffleSelectionMode,
+      reservationMinutes: 15,
+      startsAt: '',
+      drawDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16),
+      bankAccountId: banks[0]?.id || '',
+      isFeatured: false,
+    };
+  }
+
+  function applyValues(v: Omit<RaffleDraftData, 'savedAt'>) {
+    setTitle(v.title);
+    setSubtitle(v.subtitle);
+    setDescription(v.description);
+    setPrizeImageUrl(v.prizeImageUrl || DEFAULT_PRIZE_IMAGE);
+    setGalleryImages(v.galleryImages || []);
+    setTicketPrice(v.ticketPrice);
+    setTotalTickets(v.totalTickets);
+    setSelectionMode(v.selectionMode);
+    setReservationMinutes(v.reservationMinutes);
+    setStartsAt(v.startsAt || '');
+    setDrawDate(v.drawDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16));
+    setBankAccountId(v.bankAccountId || banks[0]?.id || '');
+    setIsFeatured(Boolean(v.isFeatured));
+  }
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedRef.current = false;
+      setConfirmCloseOpen(false);
+      setPendingEditDraft(null);
+      setDraftRestored(false);
+      return;
+    }
     setError(null);
+    setConfirmCloseOpen(false);
+    setPendingEditDraft(null);
+    setDraftRestored(false);
+    setDraftSavedAt(null);
+
     if (editingRaffle) {
-      setTitle(editingRaffle.title);
-      setSubtitle(editingRaffle.subtitle);
-      setDescription(editingRaffle.description);
-      const mainImg = editingRaffle.prizeImageUrl || '/images/brand/logo-nicodograu.webp';
-      setPrizeImageUrl(mainImg);
+      const mainImg = editingRaffle.prizeImageUrl || DEFAULT_PRIZE_IMAGE;
       const initialGallery =
         editingRaffle.galleryImages && editingRaffle.galleryImages.length > 0
           ? editingRaffle.galleryImages
           : [mainImg];
-      setGalleryImages(initialGallery);
-      setTicketPrice(editingRaffle.ticketPrice);
-      setTotalTickets(editingRaffle.totalTickets);
-      setSelectionMode(editingRaffle.selectionMode);
-      setReservationMinutes(editingRaffle.reservationMinutes);
-      setStartsAt(
-        editingRaffle.startsAt ? new Date(editingRaffle.startsAt).toISOString().slice(0, 16) : ''
-      );
-      setDrawDate(new Date(editingRaffle.drawDate).toISOString().slice(0, 16));
-      setBankAccountId(editingRaffle.bankAccountId || banks[0]?.id || '');
-      setIsFeatured(editingRaffle.isFeatured);
+      const serverValues: Omit<RaffleDraftData, 'savedAt'> = {
+        title: editingRaffle.title,
+        subtitle: editingRaffle.subtitle,
+        description: editingRaffle.description,
+        prizeImageUrl: mainImg,
+        galleryImages: initialGallery,
+        ticketPrice: editingRaffle.ticketPrice,
+        totalTickets: editingRaffle.totalTickets,
+        selectionMode: editingRaffle.selectionMode,
+        reservationMinutes: editingRaffle.reservationMinutes,
+        startsAt: editingRaffle.startsAt
+          ? new Date(editingRaffle.startsAt).toISOString().slice(0, 16)
+          : '',
+        drawDate: new Date(editingRaffle.drawDate).toISOString().slice(0, 16),
+        bankAccountId: editingRaffle.bankAccountId || banks[0]?.id || '',
+        isFeatured: editingRaffle.isFeatured,
+      };
+      applyValues(serverValues);
+      baseSnapshotRef.current = serializeComparable(serverValues);
+
+      const saved = readDraft(getDraftKey(editingRaffle.id));
+      if (saved && serializeComparable(saved) !== baseSnapshotRef.current) {
+        setPendingEditDraft(saved);
+      }
     } else {
-      setTitle('');
-      setSubtitle('');
-      setDescription('');
-      setPrizeImageUrl('/images/brand/logo-nicodograu.webp');
-      setGalleryImages([]);
-      setTicketPrice(5000);
-      setTotalTickets(1000);
-      setSelectionMode('BOTH');
-      setReservationMinutes(15);
-      setStartsAt('');
-      setDrawDate(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 16));
-      setBankAccountId(banks[0]?.id || '');
-      setIsFeatured(false);
+      const defaults = getDefaultNewValues();
+      baseSnapshotRef.current = serializeComparable(defaults);
+      const saved = readDraft(getDraftKey(null));
+      if (saved && hasMeaningfulContent(saved)) {
+        applyValues(saved);
+        setDraftSavedAt(saved.savedAt);
+        setDraftRestored(true);
+      } else {
+        applyValues(defaults);
+      }
     }
+    initializedRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [banks, editingRaffle, open]);
 
+  const currentComparable = useMemo(
+    () =>
+      serializeComparable({
+        title,
+        subtitle,
+        description,
+        prizeImageUrl,
+        galleryImages,
+        ticketPrice,
+        totalTickets,
+        selectionMode,
+        reservationMinutes,
+        startsAt,
+        drawDate,
+        bankAccountId,
+        isFeatured,
+      }),
+    [
+      bankAccountId,
+      description,
+      drawDate,
+      galleryImages,
+      isFeatured,
+      prizeImageUrl,
+      reservationMinutes,
+      selectionMode,
+      startsAt,
+      subtitle,
+      ticketPrice,
+      title,
+      totalTickets,
+    ]
+  );
+
+  const isDirty = open && initializedRef.current && currentComparable !== baseSnapshotRef.current;
+
+  // Autoguardar borrador en localStorage mientras el usuario edita
+  useEffect(() => {
+    if (!open || !initializedRef.current || pendingEditDraft) return;
+    if (currentComparable === baseSnapshotRef.current) return;
+    const payload: Omit<RaffleDraftData, 'savedAt'> = {
+      title,
+      subtitle,
+      description,
+      prizeImageUrl,
+      galleryImages,
+      ticketPrice,
+      totalTickets,
+      selectionMode,
+      reservationMinutes,
+      startsAt,
+      drawDate,
+      bankAccountId,
+      isFeatured,
+    };
+    if (!editingRaffle && !hasMeaningfulContent(payload)) return;
+
+    const timer = window.setTimeout(() => {
+      const savedAt = new Date().toISOString();
+      writeDraft(draftKey, { ...payload, savedAt });
+      setDraftSavedAt(savedAt);
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    bankAccountId,
+    currentComparable,
+    description,
+    draftKey,
+    drawDate,
+    editingRaffle,
+    galleryImages,
+    isFeatured,
+    open,
+    pendingEditDraft,
+    prizeImageUrl,
+    reservationMinutes,
+    selectionMode,
+    startsAt,
+    subtitle,
+    ticketPrice,
+    title,
+    totalTickets,
+  ]);
+
+  // Avisar si el usuario intenta recargar/cerrar la pestaña con cambios sin publicar
+  useEffect(() => {
+    if (!open || !isDirty) return;
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty, open]);
+
+  // Escape respeta confirmación cuando hay cambios sin publicar
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return;
+      if (isDirty) {
+        setConfirmCloseOpen(true);
+      } else {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isDirty, onClose, open]);
+
   if (!open) return null;
+
+  function requestClose() {
+    if (saving || uploadingMain || uploadingGallery) return;
+    if (isDirty) {
+      setConfirmCloseOpen(true);
+    } else {
+      onClose();
+    }
+  }
+
+  function discardDraftAndReset() {
+    clearDraft(draftKey);
+    setDraftSavedAt(null);
+    setDraftRestored(false);
+    setPendingEditDraft(null);
+    setConfirmCloseOpen(false);
+    if (!editingRaffle) {
+      const defaults = getDefaultNewValues();
+      applyValues(defaults);
+      baseSnapshotRef.current = serializeComparable(defaults);
+    }
+  }
+
+  function discardDraftAndClose() {
+    clearDraft(draftKey);
+    setDraftSavedAt(null);
+    setDraftRestored(false);
+    setPendingEditDraft(null);
+    setConfirmCloseOpen(false);
+    onClose();
+  }
+
+  function closeKeepingDraft() {
+    const payload: Omit<RaffleDraftData, 'savedAt'> = {
+      title,
+      subtitle,
+      description,
+      prizeImageUrl,
+      galleryImages,
+      ticketPrice,
+      totalTickets,
+      selectionMode,
+      reservationMinutes,
+      startsAt,
+      drawDate,
+      bankAccountId,
+      isFeatured,
+    };
+    if (editingRaffle || hasMeaningfulContent(payload)) {
+      writeDraft(draftKey, { ...payload, savedAt: new Date().toISOString() });
+    }
+    setConfirmCloseOpen(false);
+    onClose();
+  }
+
+  function handleBackdropClick() {
+    // Nunca cerrar accidentalmente al hacer clic fuera
+    setBackdropPulse(true);
+    window.setTimeout(() => setBackdropPulse(false), 320);
+  }
 
   async function uploadFiles(files: FileList): Promise<string[]> {
     const formData = new FormData();
@@ -227,6 +591,7 @@ export function RaffleFormModal({
           setSaving(false);
           return;
         }
+        clearDraft(draftKey);
         await onSaved(`Rifa "${title}" actualizada correctamente.`);
         onClose();
       } else {
@@ -238,13 +603,14 @@ export function RaffleFormModal({
             subtitle,
             description,
             prizeImageUrl:
-              prizeImageUrl.trim() || finalGallery[0] || '/images/brand/logo-nicodograu.webp',
+              prizeImageUrl.trim() || finalGallery[0] || DEFAULT_PRIZE_IMAGE,
             galleryImages: finalGallery,
             ticketPrice,
             totalTickets,
             selectionMode,
             reservationMinutes,
             status: 'ACTIVE',
+            startsAt: startsAt ? new Date(startsAt).toISOString() : null,
             drawDate: new Date(drawDate).toISOString(),
             drawMethod: 'PROVABLY_FAIR',
             bankAccountId: bankAccountId || null,
@@ -278,6 +644,7 @@ export function RaffleFormModal({
           setSaving(false);
           return;
         }
+        clearDraft(draftKey);
         await onSaved(`Nueva rifa "${data.raffle.title}" creada y activa en paralelo.`);
         onClose();
       }
@@ -291,12 +658,16 @@ export function RaffleFormModal({
   return (
     <div
       className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6 overflow-y-auto"
-      onClick={onClose}
+      onClick={handleBackdropClick}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="max-w-5xl w-full rounded-2xl sm:rounded-3xl bg-[#0C1018] border border-white/15 shadow-2xl overflow-hidden max-h-[94dvh] flex flex-col"
+        className={`max-w-5xl w-full rounded-2xl sm:rounded-3xl bg-[#0C1018] border shadow-2xl overflow-hidden max-h-[94dvh] flex flex-col transition-all duration-200 ${
+          backdropPulse
+            ? 'border-[#FF5A1F] ring-2 ring-[#FF5A1F]/40 scale-[1.005]'
+            : 'border-white/15'
+        }`}
       >
         {/* Cabecera fija */}
         <div className="px-5 sm:px-6 py-4 border-b border-white/10 bg-[#090C12] flex items-center justify-between gap-3 shrink-0">
@@ -310,13 +681,67 @@ export function RaffleFormModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Cerrar modal"
             className="p-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-300 hover:text-white cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {/* Banners de borrador */}
+        {draftRestored && !editingRaffle && (
+          <div className="px-5 sm:px-6 py-2.5 bg-amber-500/10 border-b border-amber-500/30 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <p className="text-xs text-amber-200 inline-flex items-center gap-2">
+              <RotateCcw className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              <span>
+                Borrador recuperado automáticamente
+                {draftSavedAt ? ` (${formatDraftTime(draftSavedAt)})` : ''}.
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={discardDraftAndReset}
+              className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[11px] font-semibold text-amber-100 cursor-pointer"
+            >
+              Descartar y empezar de cero
+            </button>
+          </div>
+        )}
+
+        {pendingEditDraft && editingRaffle && (
+          <div className="px-5 sm:px-6 py-2.5 bg-sky-500/10 border-b border-sky-500/30 flex flex-wrap items-center justify-between gap-2 shrink-0">
+            <p className="text-xs text-sky-200 inline-flex items-center gap-2">
+              <RotateCcw className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span>
+                Hay cambios sin guardar de esta rifa ({formatDraftTime(pendingEditDraft.savedAt)}).
+              </span>
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  applyValues(pendingEditDraft);
+                  setDraftSavedAt(pendingEditDraft.savedAt);
+                  setPendingEditDraft(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-[11px] font-semibold text-sky-100 cursor-pointer"
+              >
+                Restaurar borrador
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearDraft(draftKey);
+                  setPendingEditDraft(null);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[11px] font-semibold text-slate-300 cursor-pointer"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Contenido en 2 columnas en desktop */}
         <div className="p-5 sm:p-6 overflow-y-auto grid lg:grid-cols-12 gap-5">
@@ -511,11 +936,11 @@ export function RaffleFormModal({
                   Descripción y bases resumidas
                 </label>
                 <textarea
-                  rows={4}
+                  rows={6}
                   placeholder="Detalles del premio, entrega y condiciones principales..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full p-3.5 rounded-xl bg-[#0C1018] border border-white/15 focus:border-[#FF5A1F] focus:outline-none text-sm text-white resize-y"
+                  className="w-full p-3.5 rounded-xl bg-[#0C1018] border border-white/15 focus:border-[#FF5A1F] focus:outline-none text-sm text-white resize-y min-h-[140px]"
                 />
               </div>
             </div>
@@ -652,30 +1077,74 @@ export function RaffleFormModal({
           </div>
         </div>
 
+        {/* Confirmación amable al cerrar con cambios */}
+        {confirmCloseOpen && (
+          <div className="px-5 sm:px-6 py-3 border-t border-amber-500/35 bg-amber-500/10 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+            <p className="text-xs text-amber-100">
+              Tienes cambios sin publicar. El borrador se guarda automáticamente en este navegador.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmCloseOpen(false)}
+                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white cursor-pointer"
+              >
+                Seguir editando
+              </button>
+              <button
+                type="button"
+                onClick={closeKeepingDraft}
+                className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-semibold text-amber-100 cursor-pointer"
+              >
+                Cerrar y guardar borrador
+              </button>
+              <button
+                type="button"
+                onClick={discardDraftAndClose}
+                className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-xs font-semibold text-rose-200 cursor-pointer"
+              >
+                Descartar
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Footer fijo */}
-        <div className="px-5 sm:px-6 py-4 border-t border-white/10 bg-[#090C12] flex flex-wrap items-center justify-end gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-[44px] px-5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 cursor-pointer transition-colors"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={saving || uploadingMain || uploadingGallery}
-            className="min-h-[44px] px-6 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 disabled:opacity-50 text-white font-bold text-sm cursor-pointer studio-glow transition-all"
-          >
-            {saving
-              ? 'Guardando...'
-              : editingRaffle
-                ? startsAt && new Date(startsAt).getTime() > Date.now()
-                  ? 'Guardar Rifa Programada'
-                  : 'Guardar Cambios de Rifa'
-                : startsAt && new Date(startsAt).getTime() > Date.now()
-                  ? 'Programar Nueva Rifa'
-                  : 'Publicar Nueva Rifa Activa'}
-          </button>
+        <div className="px-5 sm:px-6 py-4 border-t border-white/10 bg-[#090C12] flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="text-[11px] text-slate-400 inline-flex items-center gap-1.5 min-h-[20px]">
+            {draftSavedAt ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>Borrador guardado automáticamente · {formatDraftTime(draftSavedAt)}</span>
+              </>
+            ) : (
+              <span>No se cierra al hacer clic fuera · Autoguardado activo</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={requestClose}
+              className="min-h-[44px] px-5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 cursor-pointer transition-colors"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={saving || uploadingMain || uploadingGallery}
+              className="min-h-[44px] px-6 rounded-xl bg-gradient-to-r from-[#FF5A1F] to-[#E11D48] hover:brightness-110 disabled:opacity-50 text-white font-bold text-sm cursor-pointer studio-glow transition-all"
+            >
+              {saving
+                ? 'Guardando...'
+                : editingRaffle
+                  ? startsAt && new Date(startsAt).getTime() > Date.now()
+                    ? 'Guardar Rifa Programada'
+                    : 'Guardar Cambios de Rifa'
+                  : startsAt && new Date(startsAt).getTime() > Date.now()
+                    ? 'Programar Nueva Rifa'
+                    : 'Publicar Nueva Rifa Activa'}
+            </button>
+          </div>
         </div>
       </form>
     </div>

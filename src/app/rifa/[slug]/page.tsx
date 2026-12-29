@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, Lock, ShieldCheck, Ticket } from 'lucide-react';
 import { Countdown } from '@/components/Countdown';
 import { PrizeGallery } from '@/components/PrizeGallery';
 import { RaffleBuyerClient } from '@/components/RaffleBuyerClient';
+import { RaffleDescription } from '@/components/RaffleDescription';
 import { RaffleReminderButton } from '@/components/RaffleReminderButton';
 import { getSessionPayload, sanitizeUser } from '@/lib/auth';
 import { getOccupiedNumbersForRaffle, getRaffleBySlug, getUserById } from '@/lib/db';
@@ -207,9 +208,11 @@ export default async function RaffleDetailPage({
               )}
             </div>
 
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed line-clamp-4">
-              {raffle.description}
-            </p>
+            <RaffleDescription
+              title={raffle.title}
+              subtitle={raffle.subtitle}
+              description={raffle.description}
+            />
           </div>
 
           <div className="space-y-3 pt-2 border-t border-white/10">

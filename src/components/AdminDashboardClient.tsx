@@ -23,6 +23,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Tag,
   Trash2,
   Trophy,
   UserCog,
@@ -32,6 +33,7 @@ import {
 import { NewsletterModal } from '@/components/NewsletterModal';
 import { PasswordActionModal } from '@/components/PasswordActionModal';
 import { RaffleFormModal } from '@/components/RaffleFormModal';
+import { RafflePacksModal } from '@/components/RafflePacksModal';
 import { ReceiptReviewModal } from '@/components/ReceiptReviewModal';
 import { UserDetailModal } from '@/components/UserDetailModal';
 import { formatCLP, formatDateCL, getStatusLabel } from '@/lib/format';
@@ -123,6 +125,7 @@ export function AdminDashboardClient({
   // Modal Crear / Editar Rifa con Imagen Principal y Galeria
   const [raffleModalOpen, setRaffleModalOpen] = useState(false);
   const [editingRaffle, setEditingRaffle] = useState<RafflePublicSummary | null>(null);
+  const [packsRaffle, setPacksRaffle] = useState<RafflePublicSummary | null>(null);
 
   async function refreshUsers() {
     const res = await fetch('/api/admin/users');
@@ -1270,6 +1273,14 @@ export function AdminDashboardClient({
                           <Pencil className="w-3.5 h-3.5 text-[#FF7A45]" />
                           Editar / Fotos
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setPacksRaffle(r)}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/25 inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Tag className="w-3.5 h-3.5" />
+                          Precios / Packs ({r.packs.length})
+                        </button>
                         {r.status !== 'DRAWN' && (
                           <>
                             <button
@@ -1875,6 +1886,16 @@ export function AdminDashboardClient({
           handleResetUserPassword(u);
         }}
         onDelete={(u) => void handleDeleteUser(u)}
+      />
+
+      {/* MODAL PRECIOS POR CANTIDAD / PACKS */}
+      <RafflePacksModal
+        raffle={packsRaffle}
+        onClose={() => setPacksRaffle(null)}
+        onSaved={async (msg) => {
+          setFeedback(msg);
+          await refreshOrdersAndRaffles();
+        }}
       />
 
       {/* MODAL GESTIONAR SUSCRIPTORES DE NUEVAS RIFAS */}

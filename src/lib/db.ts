@@ -2586,6 +2586,72 @@ export async function deleteRaffleById(raffleId: string): Promise<{ deletedTitle
   return { deletedTitle };
 }
 
+export async function replaceRafflePacks(
+  raffleId: string,
+  packs: Array<{ label: string; quantity: number; price: number; isFeatured?: boolean }>
+): Promise<RafflePublicSummary> {
+  const sorted = [...packs]
+    .map((p) => ({
+      id: crypto.randomUUID(),
+      raffleId,
+      label: p.label.trim() || `${p.quantity} ${p.quantity === 1 ? 'Ticket' : 'Tickets'}`,
+      quantity: Math.round(Number(p.quantity)),
+      price: Math.round(Number(p.price)),
+      isFeatured: Boolean(p.isFeatured),
+    }))
+    .sort((a, b) => a.quantity - b.quantity);
+
+  // Asegurar máximo 1 pack destacado
+  let featuredSeen = false;
+  for (const p of sorted) {
+    if (p.isFeatured) {
+      if (featuredSeen) p.isFeatured = false;
+      else featuredSeen = true;
+    }
+  }
+
+  if (!isMysqlConfigured()) {
+    const slug = await withLocalDbWrite((state) => {
+      const raffle = state.raffles.find((r) => r.id === raffleId);
+      if (!raffle) throw new Error('Rifa no encontrada.');
+      state.packs = state.packs.filter((p) => p.raffleId !== raffleId);
+      state.packs.push(...sorted);
+      return raffle.slug;
+    });
+    const updated = await getRaffleBySlug(slug);
+    if (!updated) throw new Error('Rifa no encontrada.');
+    return updated;
+  }
+
+  await ensureMysqlSeeded();
+  const pool = getMysqlPool();
+  const existing = await getRaffleById(raffleId);
+  if (!existing) throw new Error('Rifa no encontrada.');
+
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    await conn.execute('DELETE FROM raffle_packs WHERE raffle_id = ?', [raffleId]);
+    for (const p of sorted) {
+      await conn.execute(
+        `INSERT INTO raffle_packs (id, raffle_id, label, quantity, price, is_featured)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [p.id, p.raffleId, p.label, p.quantity, p.price, p.isFeatured ? 1 : 0]
+      );
+    }
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+
+  const updated = await getRaffleBySlug(existing.slug);
+  if (!updated) throw new Error('Rifa no encontrada.');
+  return updated;
+}
+
 export async function deleteUserById(userId: string): Promise<{ deletedEmail: string }> {
   if (!isMysqlConfigured()) {
     return withLocalDbWrite((state) => {
