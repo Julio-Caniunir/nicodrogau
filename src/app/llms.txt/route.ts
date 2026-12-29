@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { listRaffles } from '@/lib/db';
 import { formatCLP, formatDateCL, getStatusLabel } from '@/lib/format';
-import { getLegalConfig } from '@/lib/legal';
+import { getLegalConfig, SOCIAL_LINKS } from '@/lib/legal';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +35,7 @@ export async function GET() {
 - **País y moneda:** Chile (CLP)
 - **Organizador:** ${legal.organizerName}
 - **Correo oficial de contacto:** ${legal.contactEmail}
+- **Redes oficiales:** ${SOCIAL_LINKS.map((s) => `[${s.name} (${s.handle})](${s.url})`).join(' · ')}
 - **Medio de pago:** Transferencia bancaria directa en Chile con carga de comprobante y validación manual.
 - **Método de sorteo:** Sobre Sellado (Provably Fair) con compromiso SHA-256 previo y semilla externa pública (drand.sh). Cada sorteo es de ejecución única irreversible y verificable en el navegador.
 

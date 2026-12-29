@@ -3,10 +3,11 @@ import Link from 'next/link';
 import { Inter, JetBrains_Mono, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import { getSessionPayload } from '@/lib/auth';
-import { getLegalConfig } from '@/lib/legal';
+import { getLegalConfig, SOCIAL_LINKS } from '@/lib/legal';
 import { CookieNotice } from '@/components/CookieNotice';
 import { GraffitiPreloader } from '@/components/GraffitiPreloader';
 import { Navbar } from '@/components/Navbar';
+import { SocialWheels } from '@/components/SocialWheels';
 import { WhatsAppSupportButton } from '@/components/WhatsAppSupportButton';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
@@ -101,6 +102,7 @@ export default async function RootLayout({
           url: `${siteUrl}/images/brand/logo-nicodograu.png`,
         },
         email: legal.contactEmail,
+        sameAs: SOCIAL_LINKS.map((s) => s.url),
         areaServed: {
           '@type': 'Country',
           name: 'Chile',
@@ -176,22 +178,30 @@ export default async function RootLayout({
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-5 gap-y-2.5 text-xs">
-              <a href="/#sorteos" className="hover:text-[#FF7A45] transition-colors">
-                Sorteos Activos
-              </a>
-              <Link href="/verificar" className="hover:text-[#FF7A45] transition-colors">
-                Verificar Tickets
-              </Link>
-              <Link href="/mis-tickets" className="hover:text-[#FF7A45] transition-colors">
-                Mis Stickers
-              </Link>
-              <Link href="/bases" className="hover:text-[#FF7A45] transition-colors">
-                Bases del Sorteo
-              </Link>
-              <Link href="/privacidad" className="hover:text-[#FF7A45] transition-colors">
-                Privacidad
-              </Link>
+            <div className="flex flex-col items-center md:items-end gap-4">
+              <div className="flex flex-wrap items-center justify-center md:justify-end gap-x-5 gap-y-2.5 text-xs">
+                <a href="/#sorteos" className="hover:text-[#FF7A45] transition-colors">
+                  Sorteos Activos
+                </a>
+                <Link href="/verificar" className="hover:text-[#FF7A45] transition-colors">
+                  Verificar Tickets
+                </Link>
+                <Link href="/mis-tickets" className="hover:text-[#FF7A45] transition-colors">
+                  Mis Stickers
+                </Link>
+                <Link href="/bases" className="hover:text-[#FF7A45] transition-colors">
+                  Bases del Sorteo
+                </Link>
+                <Link href="/privacidad" className="hover:text-[#FF7A45] transition-colors">
+                  Privacidad
+                </Link>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center gap-2.5 sm:gap-3.5">
+                <span className="text-[11px] uppercase tracking-[0.14em] text-slate-500 font-semibold">
+                  Síguenos en redes
+                </span>
+                <SocialWheels size={48} showHandles />
+              </div>
             </div>
           </div>
           <div className="border-t border-white/5 bg-[#050608]">

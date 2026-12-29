@@ -16,6 +16,7 @@ import { NewsletterSignupCard } from '@/components/NewsletterSignupCard';
 import { PrizeGallery } from '@/components/PrizeGallery';
 import { RaffleCard } from '@/components/RaffleCard';
 import { RaffleReminderButton } from '@/components/RaffleReminderButton';
+import { SocialWheels } from '@/components/SocialWheels';
 import { listRaffles } from '@/lib/db';
 import { formatCLP, formatDateCL, getDrawMethodLabel } from '@/lib/format';
 
@@ -402,6 +403,24 @@ export default async function HomePage() {
 
         <div className="pt-4">
           <NewsletterSignupCard />
+        </div>
+      </section>
+
+      {/* REDES SOCIALES OFICIALES (RUEDITAS DE MOTO) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div className="relative overflow-hidden rounded-3xl bg-[#0D1118] border border-white/10 p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6 garage-grid-bg">
+          <div className="text-center lg:text-left max-w-xl space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF5A1F]/15 border border-[#FF5A1F]/35 text-[#FF8A5C] text-[11px] font-bold uppercase tracking-wider">
+              Comunidad Oficial Do Grau
+            </span>
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-white leading-tight">
+              Síguenos en redes para que no te pierdas ninguna actualización
+            </h2>
+            <p className="text-sm text-slate-400">
+              Avances de cada premio, transmisiones en vivo, fechas de sorteo y ganadores oficiales en Instagram, Facebook y TikTok.
+            </p>
+          </div>
+          <SocialWheels size={64} showHandles className="gap-5 sm:gap-7 shrink-0" />
         </div>
       </section>
 

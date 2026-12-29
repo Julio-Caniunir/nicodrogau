@@ -11,6 +11,34 @@ export interface LegalConfig {
   forceMajeureRefundPct: number;
 }
 
+export interface SocialLinkItem {
+  id: 'instagram' | 'facebook' | 'tiktok';
+  name: string;
+  handle: string;
+  url: string;
+}
+
+export const SOCIAL_LINKS: SocialLinkItem[] = [
+  {
+    id: 'instagram',
+    name: 'Instagram',
+    handle: '@nico_dograu',
+    url: 'https://www.instagram.com/nico_dograu/',
+  },
+  {
+    id: 'facebook',
+    name: 'Facebook',
+    handle: 'nicolascav92',
+    url: 'https://www.facebook.com/nicolascav92',
+  },
+  {
+    id: 'tiktok',
+    name: 'TikTok',
+    handle: '@nico_dograu10',
+    url: 'https://www.tiktok.com/@nico_dograu10',
+  },
+];
+
 export function getLegalConfig(): LegalConfig {
   return {
     brandName: 'Nico Dograu',
